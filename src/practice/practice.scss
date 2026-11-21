@@ -115,6 +115,19 @@ $nc-page: ':is(#body-public, #body-user, body)';
 	pointer-events: none !important;
 }
 
+// on free steps the Vrij Tracé bar stays usable: its width sliders open
+// outside the field the tour points at
+.practice-tour--free .vt-bar-row,
+.practice-tour--free .vt-bar-row * {
+	pointer-events: auto;
+}
+
+// the area around a width field and its slider (tour.ts withSlider): only a shape for the highlight
+.practice-tour__area {
+	position: fixed;
+	pointer-events: none !important;
+}
+
 // Close always works, also in the middle of the tour
 .driver-active .practice__band,
 .driver-active .practice__band * {

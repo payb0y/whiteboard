@@ -78,6 +78,35 @@ const barGroup = (caption: string) => q(`.vt-group[aria-label="${caption}"]`)
 const zonesConfirmed = () => document.querySelector('[data-testid="vt-activate"]')?.getAttribute('aria-pressed') === 'true'
 const snapped = () => !!document.querySelector('[data-testid="vt-snap-90"][aria-pressed="true"], [data-testid="vt-snap-45"][aria-pressed="true"]')
 const treeCard = q('[data-testid="vt-selected-tree"]')
+
+const AREA_CLASS = 'practice-tour__area'
+/**
+ * A width field opens its slider below itself when clicked. Point at an area
+ * that takes in the field and the room its slider needs, so the slider is not
+ * dimmed and the popover goes below it instead of over it.
+ */
+const withSlider = (base: Element | null | undefined, field: Element | null | undefined) => {
+	if (!base) {
+		return null
+	}
+	let area = document.querySelector<HTMLElement>(`.${AREA_CLASS}`)
+	if (!area) {
+		area = document.createElement('div')
+		area.className = AREA_CLASS
+		document.body.appendChild(area)
+	}
+	const r = base.getBoundingClientRect()
+	const f = (field ?? base).getBoundingClientRect()
+	const open = field?.querySelector('.vt-pop:not([hidden])')?.getBoundingClientRect()
+	// where the slider opens (vrijtrace.scss .vt-pop: 8 px left of the field, 15rem wide, ~110 px high)
+	const pop = open ?? { left: f.left - 8, right: f.left + 232, bottom: f.bottom + 120 }
+	const left = Math.min(r.left, pop.left)
+	const right = Math.max(r.right, pop.right)
+	const bottom = Math.max(r.bottom, pop.bottom)
+	Object.assign(area.style, { left: `${left}px`, top: `${r.top}px`, width: `${right - left}px`, height: `${bottom - r.top}px` })
+	return area
+}
+const widthField = (testId: string) => document.querySelector(`[data-testid="${testId}"]`)?.closest('.vt-range')
 const lineChanged = (f: Facts, entry: Facts, keys: (keyof NonNullable<Facts['line']>)[]) =>
 	!!f.line && !!entry.line && keys.some((k) => f.line![k] !== entry.line![k])
 const sidebarOpen = () => !!document.querySelector('.default-sidebar')
@@ -231,8 +260,10 @@ const STEPS: Step[] = [
 	{
 		id: 'wider',
 		ch: 3,
-		target: () => document.querySelector('[data-testid="vt-width-input"]')?.closest('.vt-range') ?? null,
+		target: () => withSlider(widthField('vt-width-input'), widthField('vt-width-input')),
+		free: true,
 		side: 'bottom',
+		align: 'start',
 		title: STR.steps.wider.title,
 		text: () => STR.steps.wider.text,
 		doIt: STR.steps.wider.doIt,
@@ -320,7 +351,8 @@ const STEPS: Step[] = [
 	{
 		id: 'work',
 		ch: 3,
-		target: barGroup('4 Werkruimte'),
+		target: () => withSlider(barGroup('4 Werkruimte')(), widthField('vt-work-width-input')),
+		free: true,
 		side: 'bottom',
 		align: 'end',
 		title: STR.steps.work.title,
@@ -559,6 +591,7 @@ export class PracticeTour {
 		this.keepMarked(null)
 		d?.destroy()
 		document.documentElement.classList.remove(FREE_CLASS)
+		document.querySelector(`.${AREA_CLASS}`)?.remove()
 	}
 
 }

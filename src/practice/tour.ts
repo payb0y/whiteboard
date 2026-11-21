@@ -280,6 +280,7 @@ export class PracticeTour {
 	private facts: Facts
 	private moving = false
 	private shownKey = ''
+	private keeper: MutationObserver | null = null
 
 	constructor(public readonly ctx: TourContext, initial: Facts) {
 		this.facts = initial
@@ -339,6 +340,8 @@ export class PracticeTour {
 				}
 			},
 			// a jump between steps can leave the old element marked (and clickable)
+			// driver.js is about to move its mark: stop keeping it on the old element
+			onHighlightStarted: () => this.keepMarked(null),
 			onHighlighted: (el) => {
 				document.querySelectorAll('.driver-active-element').forEach((other) => {
 					if (other !== el) {
@@ -346,6 +349,7 @@ export class PracticeTour {
 						;['aria-haspopup', 'aria-expanded', 'aria-controls'].forEach((a) => other.removeAttribute(a))
 					}
 				})
+				this.keepMarked(el ?? null)
 			},
 		})
 		this.drv.drive()
@@ -374,6 +378,26 @@ export class PracticeTour {
 			popover.title.before(focus)
 		}
 		s.render?.(popover, this.facts, this)
+	}
+
+	/**
+	 * React rewrites a component's whole class list when it re-renders (a
+	 * library tile does on hover), dropping driver.js's mark; unmarked, the
+	 * element gets driver.js's pointer-events: none and clicks fall through.
+	 * Put the mark back whenever it goes.
+	 */
+	private keepMarked(el: Element | null) {
+		this.keeper?.disconnect()
+		this.keeper = null
+		if (!el || el.id === 'driver-dummy-element') {
+			return
+		}
+		this.keeper = new MutationObserver(() => {
+			if (!el.classList.contains('driver-active-element')) {
+				el.classList.add('driver-active-element')
+			}
+		})
+		this.keeper.observe(el, { attributes: true, attributeFilter: ['class'] })
 	}
 
 	/** called on every change of the board, and every so often for the dialogs */
@@ -427,6 +451,7 @@ export class PracticeTour {
 	destroy() {
 		const d = this.drv
 		this.drv = null
+		this.keepMarked(null)
 		d?.destroy()
 		document.documentElement.classList.remove(FREE_CLASS)
 	}

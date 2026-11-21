@@ -216,6 +216,20 @@ $nc-page: ':is(#body-public, #body-user, body)';
 
 	.practice-tour__choices { margin-top: 12px; }
 
+	// takes the focus driver.js gives a popover (see tour.ts), not seen
+	.practice-tour__focus {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: 0;
+		border: 0;
+		opacity: 0;
+		overflow: hidden;
+	}
+
 	.practice-tour__do {
 		display: flex;
 		gap: 6px;
@@ -277,11 +291,10 @@ $nc-page: ':is(#body-public, #body-user, body)';
 		color: #fff;
 	}
 
+	// the tour cannot be closed (allowClose is off): the practice board's Close is the way out
+	// (driver.js sets display inline, hence !important)
 	@at-root #{$nc-page} .driver-popover.practice-tour .driver-popover-close-btn {
-		background: transparent;
-		border: 0;
-		color: #77768a;
-		min-height: 0;
+		display: none !important;
 	}
 
 	.driver-popover-arrow-side-left.driver-popover-arrow { border-left-color: #fff; }

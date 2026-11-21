@@ -296,7 +296,8 @@ export class PracticeTour {
 					description: ' ',
 					side: s.side,
 					align: s.align,
-					showButtons: isAction ? ['close'] : prev && !prev.advance ? ['next', 'previous', 'close'] : ['next', 'close'],
+					// an empty list means all buttons; 'close' alone shows none (allowClose is off)
+					showButtons: isAction ? ['close'] : prev && !prev.advance ? ['next', 'previous'] : ['next'],
 				},
 			}
 			// driver.js 1.3.1 takes an element, not a function: look it up when the step is shown
@@ -318,6 +319,9 @@ export class PracticeTour {
 			stageRadius: 8,
 			// arrow keys would skip the steps the user has to do
 			allowKeyboardControl: false,
+			// no ×, no Escape, no click beside the highlight ending the tour by accident:
+			// the practice board's Close is the way out, Done ends it
+			allowClose: false,
 			onPopoverRender: (popover, { state }) => this.fill(popover, state.activeIndex ?? 0),
 			// Next goes the same way as a done step: prepare, then wait for the target
 			onNextClick: (_el, _step, { state }) => {
@@ -352,6 +356,16 @@ export class PracticeTour {
 		popover.description.innerHTML = s.text(this.facts)
 			+ (s.doIt ? `<span class="practice-tour__do">${s.doIt}</span>` : '')
 		popover.footer.style.display = 'flex'
+		if (s.advance) {
+			// driver.js focuses the first button in the popover, else the highlighted
+			// element; a focused sidebar tab switches itself (Radix), skipping the step.
+			// Steps without buttons get a focus target of their own.
+			const focus = document.createElement('button')
+			focus.type = 'button'
+			focus.className = 'practice-tour__focus'
+			focus.setAttribute('aria-label', s.title)
+			popover.title.before(focus)
+		}
 		s.render?.(popover, this.facts, this)
 	}
 

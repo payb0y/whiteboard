@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 use OCA\Whiteboard\Controller\JWTController;
+use OCA\Whiteboard\Controller\PracticeController;
 use OCA\Whiteboard\Controller\RecordingController;
 use OCA\Whiteboard\Controller\SettingsController;
 use OCA\Whiteboard\Controller\WhiteboardController;
@@ -16,6 +17,11 @@ return [
 	'routes' => [
 		/** @see JWTController::getJWT() */
 		['name' => 'JWT#getJWT', 'url' => '{fileId}/token', 'verb' => 'GET'],
+		// before '{fileId}', which would otherwise take these paths
+		/** @see PracticeController::index() */
+		['name' => 'Practice#index', 'url' => 'practice', 'verb' => 'GET'],
+		/** @see PracticeController::library() */
+		['name' => 'Practice#library', 'url' => 'practice/library', 'verb' => 'GET'],
 		/** @see WhiteboardController::getLib() */
 		['name' => 'Whiteboard#getLib', 'url' => 'library', 'verb' => 'GET'],
 		/** @see WhiteboardController::updateLib() */

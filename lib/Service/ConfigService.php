@@ -14,6 +14,7 @@ use OCP\IConfig;
 
 final class ConfigService {
 	private const USER_AUTO_UPLOAD_ON_DISCONNECT = 'recording_auto_upload_on_disconnect';
+	private const USER_TOUR_SEEN = 'tour_seen';
 
 	public function __construct(
 		private IAppConfig $appConfig,
@@ -114,5 +115,17 @@ final class ConfigService {
 
 	public function setUserAutoUploadOnDisconnect(string $userId, bool $enabled): void {
 		$this->config->setUserValue($userId, 'whiteboard', self::USER_AUTO_UPLOAD_ON_DISCONNECT, $enabled ? 'true' : 'false');
+	}
+
+	/** whether the user has been offered the guided tour (started it or said later) */
+	public function getUserTourSeen(?string $userId): bool {
+		if ($userId === null) {
+			return true;
+		}
+		return $this->config->getUserValue($userId, 'whiteboard', self::USER_TOUR_SEEN, 'false') === 'true';
+	}
+
+	public function setUserTourSeen(string $userId, bool $seen): void {
+		$this->config->setUserValue($userId, 'whiteboard', self::USER_TOUR_SEEN, $seen ? 'true' : 'false');
 	}
 }

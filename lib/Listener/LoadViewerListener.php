@@ -61,5 +61,10 @@ class LoadViewerListener implements IEventListener {
 			'autoUploadOnDisconnect',
 			$user ? $this->configService->getUserAutoUploadOnDisconnect($user->getUID()) : false
 		);
+		// the welcome card offers the guided tour once per user
+		$this->initialState->provideInitialState(
+			'tourSeen',
+			$this->configService->getUserTourSeen($user?->getUID())
+		);
 	}
 }

@@ -1,0 +1,265 @@
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import axios from '@nextcloud/axios'
+import { getCurrentUser } from '@nextcloud/auth'
+import { showError } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
+import { generateUrl } from '@nextcloud/router'
+import { Excalidraw as ExcalidrawComponent, newElementWith } from '@nextcloud/excalidraw'
+import '@excalidraw/excalidraw/index.css'
+import type { ExcalidrawImperativeAPI, LibraryItems } from '@nextcloud/excalidraw/dist/types/excalidraw/types'
+
+import { MAX_PDF_IMPORT_MB } from '../constants/pdf'
+import { useThemeHandling } from '../hooks/useThemeHandling'
+import { useLangStore } from '../stores/useLangStore'
+import { libraryItemsFromFiles } from '../utils/libraryItems'
+import logger from '../utils/logger'
+import { factsOf } from './facts'
+import type { Facts } from './facts'
+import { SAMPLE, placeSamplePlan } from './samplePlan'
+import { STR } from './strings'
+import { PracticeTour } from './tour'
+import type { Chapter } from './tour'
+import './practice.scss'
+
+const Excalidraw = memo(ExcalidrawComponent)
+
+export const PRACTICE_CLOSE_MESSAGE = 'whiteboard-practice-close'
+
+type Choice = 'all' | Chapter
+
+const parseChoice = (value: string | null): Choice | null =>
+	value === 'all' ? 'all' : value === '1' || value === '2' || value === '3' ? Number(value) as Chapter : null
+
+const closePractice = () => {
+	if (window.parent !== window) {
+		window.parent.postMessage({ type: PRACTICE_CLOSE_MESSAGE }, window.location.origin)
+	} else {
+		window.location.href = generateUrl('/apps/files')
+	}
+}
+
+/** keeps a div over a part of the page, in screen px, so the tour can point at it */
+const place = (ghost: HTMLElement | null, box: { x: number, y: number, w: number, h: number } | null) => {
+	if (!ghost) {
+		return false
+	}
+	if (!box) {
+		ghost.hidden = true
+		return false
+	}
+	const next = `${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.w)},${Math.round(box.h)}`
+	const moved = ghost.dataset.box !== next || ghost.hidden
+	ghost.hidden = false
+	ghost.dataset.box = next
+	Object.assign(ghost.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` })
+	return moved
+}
+
+export default function PracticeBoard() {
+	const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
+	const initialChoice = useMemo(() => parseChoice(new URLSearchParams(window.location.search).get('chapter')), [])
+	const [choosing, setChoosing] = useState(initialChoice === null)
+	const { theme } = useThemeHandling()
+	const lang = useLangStore((state) => state.lang)
+	const pdfApiUrl = useMemo(() => loadState('whiteboard', 'pdfApiUrl', '') || undefined, [])
+	const vrijTraceEnabled = useMemo(() => loadState<boolean>('whiteboard', 'vrijTraceEnabled', false) === true, [])
+	const vrijTraceUser = useMemo(() => {
+		const user = getCurrentUser()
+		return { uid: user?.uid ?? '', name: user?.displayName || user?.uid || '' }
+	}, [])
+
+	const pageGhost = useRef<HTMLDivElement>(null)
+	const barGhost = useRef<HTMLDivElement>(null)
+	const factsRef = useRef<Facts>(factsOf([], { selectedElementIds: {}, activeTool: { type: 'selection' } }))
+	const tourRef = useRef<PracticeTour | null>(null)
+	const startedRef = useRef(false)
+
+	// the user's library (bundled In Zicht items first), read only
+	useEffect(() => {
+		if (!api) {
+			return
+		}
+		axios.get(generateUrl('/apps/whiteboard/practice/library'))
+			.then(({ data }) => api.updateLibrary({ libraryItems: libraryItemsFromFiles(data.data) as LibraryItems }))
+			.catch((error) => logger.error('[Practice] library could not be loaded', error))
+	}, [api])
+
+	const tourContext = useMemo(() => ({
+		placeSample: async () => {
+			if (!api) {
+				return
+			}
+			try {
+				await placeSamplePlan(api)
+			} catch (error) {
+				logger.error('[Practice] sample plan', error)
+				showError(STR.loadFailed)
+			}
+		},
+		redoCalibration: () => {
+			if (!api) {
+				return
+			}
+			api.updateScene({
+				elements: api.getSceneElementsIncludingDeleted().map((el) => {
+					if (el.customData?.isPdf && el.customData.pdfCmPerPx) {
+						const customData = { ...el.customData }
+						delete customData.pdfCmPerPx
+						return newElementWith(el, { customData })
+					}
+					return el.customData?.tool === 'ruler' && !el.isDeleted ? newElementWith(el, { isDeleted: true }) : el
+				}),
+			})
+			api.setActiveTool({ type: 'custom', customType: 'ruler' })
+		},
+		showOverview: () => {
+			api?.updateScene({ appState: { openSidebar: { name: 'default', tab: 'vrijtrace' } } })
+		},
+		pickVrijTrace: () => {
+			if (api && factsRef.current.tool !== 'vrijtrace') {
+				api.setActiveTool({ type: 'custom', customType: 'vrijtrace' })
+			}
+		},
+	}), [api])
+
+	const start = useCallback(async (choice: Choice) => {
+		if (!api) {
+			return
+		}
+		setChoosing(false)
+		const chapters = (choice === 'all' ? [1, 2, 3] as Chapter[] : [choice])
+			.filter((ch) => ch !== 3 || vrijTraceEnabled)
+		if (!chapters.length) {
+			return
+		}
+		// a later chapter starts from the sample plan, as if the earlier ones were done
+		if (chapters[0] >= 2) {
+			try {
+				await placeSamplePlan(api, chapters[0] >= 3)
+			} catch (error) {
+				logger.error('[Practice] sample plan', error)
+				showError(STR.loadFailed)
+				return
+			}
+		}
+		tourRef.current?.destroy()
+		tourRef.current = new PracticeTour(tourContext, factsRef.current)
+		// let the scene settle before the first highlight
+		setTimeout(() => tourRef.current?.start(chapters), 300)
+	}, [api, tourContext, vrijTraceEnabled])
+
+	// opened with a chapter (from the welcome card): start straight away
+	useEffect(() => {
+		if (api && initialChoice && !startedRef.current) {
+			startedRef.current = true
+			start(initialChoice)
+		}
+	}, [api, initialChoice, start])
+
+	// dialogs come and go without a change of the scene
+	useEffect(() => {
+		const timer = setInterval(() => tourRef.current?.update(factsRef.current), 400)
+		return () => {
+			clearInterval(timer)
+			tourRef.current?.destroy()
+		}
+	}, [])
+
+	const onChange = useCallback((elements, appState) => {
+		const facts = factsOf(elements, appState)
+		factsRef.current = facts
+		const page = facts.page && elements.find((el) => el.id === facts.page!.id)
+		const zoom = appState.zoom.value
+		const box = page
+			? {
+				x: (page.x + appState.scrollX) * zoom,
+				y: (page.y + appState.scrollY) * zoom,
+				w: page.width * zoom,
+				h: page.height * zoom,
+			}
+			: null
+		const bar = SAMPLE.scaleBar
+		const moved = [
+			place(pageGhost.current, box),
+			// the scale bar and its numbers, with a little room around them
+			place(barGhost.current, box && facts.page?.isSample
+				? {
+					x: box.x + (bar.x0 - 0.02) * box.w,
+					y: box.y + (bar.y0 - 0.02) * box.h,
+					w: (bar.x1 - bar.x0 + 0.04) * box.w,
+					h: (bar.y1 - bar.y0 + 0.07) * box.h,
+				}
+				: null),
+		].some(Boolean)
+		tourRef.current?.update(facts)
+		if (moved) {
+			tourRef.current?.refresh()
+		}
+	}, [])
+
+	const chapters: Chapter[] = vrijTraceEnabled ? [1, 2, 3] : [1, 2]
+
+	return (
+		<div className="practice">
+			{/* on <body>, above the tour's overlay, so Sluiten always works; a spacer keeps its room */}
+			<div className="practice__band-space" />
+			{createPortal(
+				<div className="practice__band">
+					<span><b>{STR.band}</b> · {STR.bandNote}</span>
+					<button type="button" className="practice__close" data-practice-close onClick={closePractice}>
+						{STR.close}
+					</button>
+				</div>,
+				document.body,
+			)}
+			<div className="practice__board">
+				<Excalidraw
+					excalidrawAPI={setApi}
+					onChange={onChange}
+					pdfApiUrl={pdfApiUrl}
+					maxPdfFileSizeMB={MAX_PDF_IMPORT_MB}
+					vrijTraceEnabled={vrijTraceEnabled}
+					vrijTraceUser={vrijTraceUser}
+					theme={theme}
+					name={STR.band}
+					langCode={lang}
+					UIOptions={{
+						canvasActions: {
+							loadScene: false,
+							saveToActiveFile: false,
+							export: false,
+							saveAsImage: false,
+						},
+					}}
+				/>
+				<div className="practice__ghost" data-practice-ghost="page" ref={pageGhost} hidden />
+				<div className="practice__ghost" data-practice-ghost="bar" ref={barGhost} hidden />
+				{choosing && (
+					<div className="practice__start" role="dialog" aria-labelledby="practice-start-title">
+						<h2 id="practice-start-title">{STR.start.title}</h2>
+						<p>{STR.start.intro}</p>
+						<div className="practice__choices">
+							<button type="button" className="practice__choice practice__choice--primary" disabled={!api} onClick={() => start('all')}>
+								{STR.start.all}<small>{STR.start.allNote}</small>
+							</button>
+							{chapters.map((ch) => (
+								<button key={ch} type="button" className="practice__choice" disabled={!api} onClick={() => start(ch)}>
+									<span className="practice__num">{ch}</span>{STR.chapters[ch]}
+								</button>
+							))}
+							<button type="button" className="practice__choice practice__choice--quiet" onClick={() => setChoosing(false)}>
+								{STR.start.free}<small>{STR.start.freeNote}</small>
+							</button>
+						</div>
+					</div>
+				)}
+			</div>
+		</div>
+	)
+}

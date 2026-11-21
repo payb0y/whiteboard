@@ -32,6 +32,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { useBoardDataManager } from './hooks/useBoardDataManager'
 import { useAssistant } from './hooks/useAssistant'
 import logger from './utils/logger'
+import { MAX_PDF_IMPORT_MB } from './constants/pdf'
+import { usePracticeTour } from './practice/PracticeLauncher'
 import { useRecording } from './hooks/useRecording'
 import { RecordingOverlay } from './components/Recording'
 import { usePresentation } from './hooks/usePresentation'
@@ -57,10 +59,6 @@ import { useContextMenuFilter } from './hooks/useContextMenuFilter'
 import { useDisableExternalLibraries } from './hooks/useDisableExternalLibraries'
 
 const Excalidraw = memo(ExcalidrawComponent)
-
-// The largest PDF that can be imported, in MB. The PDF converter refuses
-// larger files too (its MAX_PDF_MB); this says so before the upload starts.
-const MAX_PDF_IMPORT_MB = 30
 
 const MemoizedNetworkStatusIndicator = memo(NetworkStatusIndicator)
 const MemoizedAuthErrorNotification = memo(AuthErrorNotification)
@@ -138,6 +136,11 @@ export default function App({
 	})))
 
 	const { theme } = useThemeHandling()
+	// the guided tour teaches PDF import, the ruler and Vrij Tracé
+	const practice = usePracticeTour(vrijTraceEnabled)
+	const { openTour } = practice
+	// the menu passes its event along; the tour then opens on its chapter choice
+	const openTourFromMenu = useCallback(() => openTour(), [openTour])
 	const { renderSmartPicker } = useSmartPicker()
 	const { renderTable } = useTableInsertion()
 	const { renderAssistant } = useAssistant()
@@ -636,6 +639,7 @@ export default function App({
 		<div className={appClassName} style={{ display: 'flex', flexDirection: 'column' }}>
 			<div className="excalidraw-wrapper" style={{ flex: 1, height: '100%', position: 'relative' }}>
 				{!isVersionPreview && <MemoizedNetworkStatusIndicator />}
+				{!isVersionPreview && practice.elements}
 				<MemoizedAuthErrorNotification />
 				{isVersionPreview && (
 					<VersionPreviewBanner
@@ -720,6 +724,7 @@ export default function App({
 							onToggleGrid={() => setGridModeEnabled(!gridModeEnabled)}
 							onResetCanvas={isReadOnly ? undefined : handleResetCanvas}
 							onImportWhiteboard={isReadOnly ? undefined : handleImportWhiteboard}
+							onOpenTour={vrijTraceEnabled ? openTourFromMenu : undefined}
 						/>
 					)}
 				</Excalidraw>

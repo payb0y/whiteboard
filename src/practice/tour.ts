@@ -1,0 +1,404 @@
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import { driver } from 'driver.js'
+import type { Driver, DriveStep, PopoverDOM } from 'driver.js'
+import 'driver.js/dist/driver.css'
+
+import { SCALE_TOLERANCE, barLengthM, scaleDeviation } from './facts'
+import type { Facts } from './facts'
+import { SAMPLE, sampleCmPerPx } from './samplePlan'
+import { STR } from './strings'
+
+export type Chapter = 1 | 2 | 3
+
+export type TourContext = {
+	placeSample: () => Promise<void>
+	/** forget the scale and the ruler lines, and pick the ruler again */
+	redoCalibration: () => void
+	/** show the Vrij Tracé tab in the sidebar */
+	showOverview: () => void
+	/** pick Vrij Tracé again (placing a library item switches to selection) */
+	pickVrijTrace: () => void
+}
+
+/** what a step's own buttons may do with the tour */
+type TourHandle = {
+	ctx: TourContext
+	goTo: (id: string | undefined) => void
+}
+
+type Step = {
+	id: string
+	/** 0: the closing step, in every tour */
+	ch: Chapter | 0
+	target: () => Element | null
+	title: string
+	text: (f: Facts) => string
+	/** shown under the text of a step the user has to do */
+	doIt?: string
+	side?: 'top' | 'right' | 'bottom' | 'left'
+	align?: 'start' | 'center' | 'end'
+	/**
+	 * For steps the user has to do: where to go once the facts say it is
+	 * done ('next', or a step id), or null to stay. Steps without it have
+	 * a Volgende button.
+	 */
+	advance?: (f: Facts) => string | null
+	/** changes when the step's text should be shown again */
+	textKey?: (f: Facts) => string
+	render?: (popover: PopoverDOM, f: Facts, tour: TourHandle) => void
+	onEnter?: (ctx: TourContext) => void
+}
+
+const q = (selector: string) => () => document.querySelector(selector)
+const dialogOpen = () => !!document.querySelector('[data-testid="ruler-calibration"]')
+const sidebarOpen = () => !!document.querySelector('.default-sidebar')
+
+const button = (label: string, note: string, onClick: () => void, primary = false) => {
+	const b = document.createElement('button')
+	b.type = 'button'
+	b.className = primary ? 'practice-tour__choice practice-tour__choice--primary' : 'practice-tour__choice'
+	b.innerHTML = `${label}<small>${note}</small>`
+	b.onclick = onClick
+	return b
+}
+
+const STEPS: Step[] = [
+	{
+		id: 'pdf',
+		ch: 1,
+		target: q('[data-testid="toolbar-pdf-import"]'),
+		side: 'bottom',
+		align: 'start',
+		title: STR.steps.pdf.title,
+		text: () => STR.steps.pdf.text,
+		advance: (f) => (f.page && !f.importing ? 'page' : f.importing ? 'converting' : null),
+		render: (popover, _f, tour) => {
+			const box = document.createElement('div')
+			box.className = 'practice-tour__choices'
+			box.append(
+				button(STR.steps.pdf.own, STR.steps.pdf.ownNote, () => {
+					(document.querySelector('[data-testid="toolbar-pdf-import"]') as HTMLElement | null)?.click()
+				}, true),
+				button(STR.steps.pdf.sample, STR.steps.pdf.sampleNote, () => { tour.ctx.placeSample() }),
+			)
+			popover.description.appendChild(box)
+		},
+	},
+	{
+		id: 'converting',
+		ch: 1,
+		target: q('.PdfImportPlaceholder'),
+		side: 'right',
+		title: STR.steps.converting.title,
+		text: () => STR.steps.converting.text,
+		// cancelled: back to the start of the chapter
+		advance: (f) => (f.page && !f.importing ? 'next' : !f.importing && !f.importFailed && !f.page ? 'pdf' : null),
+	},
+	{
+		id: 'page',
+		ch: 1,
+		target: q('[data-practice-ghost="page"]'),
+		side: 'right',
+		title: STR.steps.page.title,
+		text: () => STR.steps.page.text,
+	},
+	{
+		id: 'ruler',
+		ch: 2,
+		target: q('[data-testid="toolbar-ruler"]'),
+		side: 'bottom',
+		title: STR.steps.ruler.title,
+		text: (f) => (f.pageSelected ? STR.steps.ruler.text : STR.steps.ruler.selectFirst),
+		textKey: (f) => String(f.pageSelected),
+		doIt: STR.steps.ruler.doIt,
+		advance: (f) => (f.tool === 'ruler' ? 'next' : null),
+	},
+	{
+		id: 'measure',
+		ch: 2,
+		target: () => document.querySelector('[data-practice-ghost="bar"]:not([hidden])')
+			?? document.querySelector('[data-practice-ghost="page"]'),
+		side: 'top',
+		align: 'start',
+		title: STR.steps.measure.title,
+		text: (f) => (f.page?.isSample ? STR.steps.measure.sample : STR.steps.measure.own),
+		doIt: STR.steps.measure.doIt,
+		advance: (f) => (f.calibrated ? 'scale' : dialogOpen() ? 'next' : null),
+	},
+	{
+		id: 'calibrate',
+		ch: 2,
+		target: q('[data-testid="ruler-calibration"]'),
+		side: 'right',
+		title: STR.steps.calibrate.title,
+		text: () => STR.steps.calibrate.text,
+		doIt: STR.steps.calibrate.doIt,
+		// "Niet nu" closes the dialog without a scale: measure again
+		advance: (f) => (f.calibrated ? 'next' : dialogOpen() ? null : 'ruler'),
+	},
+	{
+		id: 'scale',
+		ch: 2,
+		target: q('[data-practice-ghost="page"]'),
+		side: 'right',
+		title: STR.steps.scale.title,
+		text: (f) => {
+			if (!f.page?.isSample) {
+				return STR.steps.scale.own
+			}
+			const off = scaleDeviation(f.page.cmPerPx, sampleCmPerPx())
+			return off !== null && off > SCALE_TOLERANCE
+				? STR.steps.scale.wrong(barLengthM(f.page.cmPerPx!, sampleCmPerPx(), SAMPLE.scaleBar.metres).toFixed(1).replace('.', ','))
+				: STR.steps.scale.good
+		},
+		render: (popover, f, tour) => {
+			const off = f.page?.isSample ? scaleDeviation(f.page.cmPerPx, sampleCmPerPx()) : null
+			if (off === null || off <= SCALE_TOLERANCE) {
+				return
+			}
+			// a wrong scale on the sample: measure again before going on
+			popover.nextButton.style.display = 'none'
+			const box = document.createElement('div')
+			box.className = 'practice-tour__choices'
+			box.append(button(STR.steps.scale.redo, '', () => {
+				tour.ctx.redoCalibration()
+				tour.goTo('measure')
+			}, true))
+			popover.description.appendChild(box)
+		},
+	},
+	{
+		id: 'vt',
+		ch: 3,
+		target: q('[data-testid="toolbar-vrijtrace"]'),
+		side: 'bottom',
+		title: STR.steps.vt.title,
+		text: (f) => (f.pageSelected ? STR.steps.vt.text : STR.steps.ruler.selectFirst.replace('<b>Liniaal</b>', '<b>Vrij Tracé</b>')),
+		textKey: (f) => String(f.pageSelected),
+		doIt: STR.steps.vt.doIt,
+		advance: (f) => (f.tool === 'vrijtrace' ? 'next' : null),
+	},
+	{
+		id: 'bar',
+		ch: 3,
+		target: q('[data-testid="vt-bar"]'),
+		side: 'bottom',
+		title: STR.steps.bar.title,
+		text: () => STR.steps.bar.text,
+	},
+	{
+		id: 'trench',
+		ch: 3,
+		target: q('[data-practice-ghost="page"]'),
+		side: 'left',
+		title: STR.steps.trench.title,
+		text: () => STR.steps.trench.text,
+		doIt: STR.steps.trench.doIt,
+		advance: (f) => (f.trenches > 0 ? 'next' : null),
+	},
+	{
+		id: 'library',
+		ch: 3,
+		// with the sidebar open (Vrij Tracé shows it), its library tab
+		target: () => (sidebarOpen()
+			? document.querySelector('[data-testid="sidebar-tab-library"]')
+			: document.querySelector('.default-sidebar-trigger')),
+		textKey: () => String(sidebarOpen()),
+		side: 'left',
+		title: STR.steps.library.title,
+		text: () => STR.steps.library.text,
+		doIt: STR.steps.library.doIt,
+		advance: (f) => (f.libraryOpen ? 'next' : null),
+	},
+	{
+		id: 'tree',
+		ch: 3,
+		target: q('[data-item-id="inzicht-boom-c1-zonder"]'),
+		side: 'left',
+		title: STR.steps.tree.title,
+		text: () => STR.steps.tree.text,
+		doIt: STR.steps.tree.doIt,
+		advance: (f) => (f.trees > 0 ? 'next' : null),
+	},
+	{
+		id: 'zones',
+		ch: 3,
+		target: () => document.querySelector('[data-testid="vt-activate"]')
+			?? document.querySelector('[data-testid="toolbar-vrijtrace"]'),
+		textKey: () => String(!!document.querySelector('[data-testid="vt-activate"]')),
+		side: 'bottom',
+		align: 'end',
+		title: STR.steps.zones.title,
+		text: () => (document.querySelector('[data-testid="vt-activate"]') ? STR.steps.zones.text : STR.steps.zones.pickTool),
+		doIt: STR.steps.zones.doIt,
+		advance: (f) => (f.zonesActive ? 'next' : null),
+		onEnter: (ctx) => ctx.pickVrijTrace(),
+	},
+	{
+		id: 'overview',
+		ch: 3,
+		target: q('[data-testid="vt-overview"]'),
+		side: 'left',
+		title: STR.steps.overview.title,
+		text: () => STR.steps.overview.text,
+		onEnter: (ctx) => ctx.showOverview(),
+	},
+	{
+		id: 'final',
+		ch: 0,
+		target: q('[data-practice-close]'),
+		side: 'bottom',
+		align: 'end',
+		title: STR.steps.final.title,
+		text: () => STR.steps.final.text,
+	},
+]
+
+const chapterLabel = (ch: Chapter | 0) => (ch ? STR.chapters[ch] : STR.steps.final.chapter)
+
+export class PracticeTour {
+
+	private drv: Driver | null = null
+	private steps: Step[] = []
+	private facts: Facts
+	private moving = false
+	private shownKey = ''
+
+	constructor(public readonly ctx: TourContext, initial: Facts) {
+		this.facts = initial
+	}
+
+	get active() {
+		return !!this.drv?.isActive()
+	}
+
+	start(chapters: Chapter[]) {
+		this.destroy()
+		this.steps = STEPS.filter((s) => s.ch === 0 || chapters.includes(s.ch as Chapter))
+		const steps: DriveStep[] = this.steps.map((s, i) => {
+			const prev = this.steps[i - 1]
+			const isAction = !!s.advance
+			const step: DriveStep = {
+				popover: {
+					// driver.js hides an empty title or text; fill() writes the real ones
+					title: s.title,
+					description: ' ',
+					side: s.side,
+					align: s.align,
+					showButtons: isAction ? ['close'] : prev && !prev.advance ? ['next', 'previous', 'close'] : ['next', 'close'],
+				},
+			}
+			// driver.js 1.3.1 takes an element, not a function: look it up when the step is shown
+			Object.defineProperty(step, 'element', { get: () => s.target() ?? undefined, enumerable: true })
+			return step
+		})
+		this.drv = driver({
+			steps,
+			showProgress: true,
+			progressText: STR.buttons.progress,
+			nextBtnText: STR.buttons.next,
+			prevBtnText: STR.buttons.prev,
+			doneBtnText: STR.buttons.done,
+			popoverClass: 'practice-tour',
+			overlayColor: '#17162a',
+			overlayOpacity: 0.45,
+			stagePadding: 6,
+			stageRadius: 8,
+			// arrow keys would skip the steps the user has to do
+			allowKeyboardControl: false,
+			onPopoverRender: (popover, { state }) => this.fill(popover, state.activeIndex ?? 0),
+			// Volgende goes the same way as a done step: prepare, then wait for the target
+			onNextClick: (_el, _step, { state }) => {
+				const next = this.steps[(state.activeIndex ?? 0) + 1]
+				if (next) {
+					this.goTo(next.id)
+				} else {
+					this.destroy()
+				}
+			},
+			// a jump between steps can leave the old element marked (and clickable)
+			onHighlighted: (el) => {
+				document.querySelectorAll('.driver-active-element').forEach((other) => {
+					if (other !== el) {
+						other.classList.remove('driver-active-element', 'driver-no-interaction')
+						;['aria-haspopup', 'aria-expanded', 'aria-controls'].forEach((a) => other.removeAttribute(a))
+					}
+				})
+			},
+		})
+		this.drv.drive()
+	}
+
+	/** fills a step's popover from the current facts (only the tour's own fixed text goes in as HTML) */
+	private fill(popover: PopoverDOM, index: number) {
+		const s = this.steps[index]
+		if (!s) {
+			return
+		}
+		this.shownKey = s.textKey?.(this.facts) ?? ''
+		popover.title.innerHTML = `<span class="practice-tour__chapter">${chapterLabel(s.ch)}</span>${s.title}`
+		popover.description.innerHTML = s.text(this.facts)
+			+ (s.doIt ? `<span class="practice-tour__do">${s.doIt}</span>` : '')
+		popover.footer.style.display = 'flex'
+		s.render?.(popover, this.facts, this)
+	}
+
+	/** called on every change of the board, and every so often for the dialogs */
+	update(facts: Facts) {
+		this.facts = facts
+		if (!this.drv?.isActive() || this.moving) {
+			return
+		}
+		const index = this.drv.getActiveIndex() ?? 0
+		const s = this.steps[index]
+		const next = s?.advance?.(facts)
+		if (next) {
+			this.goTo(next === 'next' ? this.steps[index + 1]?.id : next)
+		} else if (s?.textKey && s.textKey(facts) !== this.shownKey) {
+			this.drv.moveTo(index)
+		}
+	}
+
+	/** moves to a step once its target is on the page (or after a short wait) */
+	goTo(id: string | undefined) {
+		const index = this.steps.findIndex((s) => s.id === id)
+		if (index < 0 || !this.drv) {
+			return
+		}
+		this.moving = true
+		// e.g. open the sidebar tab the step points at, before looking for it
+		this.steps[index].onEnter?.(this.ctx)
+		const started = Date.now()
+		const tick = () => {
+			if (!this.drv?.isActive()) {
+				this.moving = false
+				return
+			}
+			if (this.steps[index].target() || Date.now() - started > 2500) {
+				this.moving = false
+				this.drv.moveTo(index)
+				return
+			}
+			setTimeout(tick, 100)
+		}
+		setTimeout(tick, 150)
+	}
+
+	/** the highlighted thing moved (zoom, scroll) */
+	refresh() {
+		if (this.drv?.isActive() && !this.moving) {
+			this.drv.refresh()
+		}
+	}
+
+	destroy() {
+		const d = this.drv
+		this.drv = null
+		d?.destroy()
+	}
+
+}

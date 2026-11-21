@@ -15,6 +15,7 @@ use OCA\Whiteboard\Service\ExceptionService;
 use OCA\Whiteboard\Service\JWTService;
 use OCA\Whiteboard\Settings\SetupCheck;
 use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\IRequest;
 use OCP\IUserSession;
@@ -67,6 +68,8 @@ final class SettingsController extends Controller {
 		}
 	}
 
+	// a user's own settings (also the tour's welcome card), not only admins'
+	#[NoAdminRequired]
 	public function updatePersonal(): DataResponse {
 		try {
 			$user = $this->userSession->getUser();
@@ -84,8 +87,15 @@ final class SettingsController extends Controller {
 				$this->configService->setUserAutoUploadOnDisconnect($user->getUID(), $enabled);
 			}
 
+			$tourSeen = $this->request->getParam('tourSeen');
+			if ($tourSeen !== null) {
+				$seen = is_string($tourSeen) ? filter_var($tourSeen, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : $tourSeen;
+				$this->configService->setUserTourSeen($user->getUID(), (bool)$seen);
+			}
+
 			return new DataResponse([
 				'autoUploadOnDisconnect' => $this->configService->getUserAutoUploadOnDisconnect($user->getUID()),
+				'tourSeen' => $this->configService->getUserTourSeen($user->getUID()),
 			]);
 		} catch (Exception $e) {
 			return $this->exceptionService->handleException($e);

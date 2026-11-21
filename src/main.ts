@@ -44,6 +44,7 @@ type ViewerContext = {
 }
 
 type RuntimeDescriptor =
+	| { type: 'practice' }
 	| { type: 'recording'; context: RecordingContext }
 	| { type: 'public-share'; context: PublicShareContext }
 	| { type: 'viewer'; context: ViewerContext }
@@ -55,6 +56,9 @@ const bootstrapWhiteboardRuntime = (): void => {
 	const runtime = detectRuntime()
 
 	switch (runtime.type) {
+	case 'practice':
+		runPracticeRuntime()
+		return
 	case 'recording':
 		runRecordingRuntime(runtime.context)
 		return
@@ -72,6 +76,11 @@ const detectRuntime = (): RuntimeDescriptor => {
 		loadState('whiteboard', 'file_id', '0'),
 	)
 	const collabBackendUrl = loadState('whiteboard', 'collabBackendUrl', '')
+
+	// the practice board page (PracticeController): a board that is never saved
+	if (loadState('whiteboard', 'isPractice', false)) {
+		return { type: 'practice' }
+	}
 
 	if (loadState('whiteboard', 'isRecording', false)) {
 		return {
@@ -102,6 +111,18 @@ const detectRuntime = (): RuntimeDescriptor => {
 			resolveSharingToken: () => getSharingToken(),
 		},
 	}
+}
+
+function runPracticeRuntime(): void {
+	runWhenDomReady(async () => {
+		const container = document.getElementById('whiteboard-practice')
+		if (!container) {
+			logger.error('[Practice] no #whiteboard-practice element on the page')
+			return
+		}
+		const { renderPracticeBoard } = await import('./practice/renderPracticeBoard')
+		renderPracticeBoard(container)
+	})
 }
 
 function runRecordingRuntime(context: RecordingContext): void {

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, memo } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Icon } from '@mdi/react'
-import { mdiMonitorScreenshot, mdiImageMultiple, mdiTimerOutline, mdiVote, mdiGrid, mdiMagnify, mdiBroom, mdiFileImport } from '@mdi/js'
+import { mdiMonitorScreenshot, mdiImageMultiple, mdiTimerOutline, mdiVote, mdiGrid, mdiMagnify, mdiBroom, mdiFileImport, mdiSchoolOutline } from '@mdi/js'
 import { MainMenu, CaptureUpdateAction } from '@nextcloud/excalidraw'
 import { RecordingMenuItem } from './Recording'
 import { PresentationMenuItem } from './Presentation'
@@ -18,6 +18,9 @@ import { useExcalidrawStore } from '../stores/useExcalidrawStore'
 import type { RecordingHookState } from '../types/recording'
 import type { PresentationState } from '../types/presentation'
 
+// Dutch like the rest of the tour (src/practice/strings.ts)
+const TOUR_LABEL = 'Rondleiding'
+
 interface ExcalidrawMenuProps {
 	fileNameWithoutExtension: string
 	recordingState: RecordingHookState
@@ -28,9 +31,11 @@ interface ExcalidrawMenuProps {
 	onToggleGrid: () => void
 	onResetCanvas?: () => void
 	onImportWhiteboard?: () => void
+	/** the guided tour on the practice board */
+	onOpenTour?: () => void
 }
 
-export const ExcalidrawMenu = memo(function ExcalidrawMenu({ fileNameWithoutExtension, recordingState, presentationState, isTimerVisible, onToggleTimer, gridModeEnabled, onToggleGrid, onResetCanvas, onImportWhiteboard }: ExcalidrawMenuProps) {
+export const ExcalidrawMenu = memo(function ExcalidrawMenu({ fileNameWithoutExtension, recordingState, presentationState, isTimerVisible, onToggleTimer, gridModeEnabled, onToggleGrid, onResetCanvas, onImportWhiteboard, onOpenTour }: ExcalidrawMenuProps) {
 	const isMacPlatform = typeof navigator !== 'undefined' && (navigator.userAgentData?.platform === 'macOS' || /Mac|iPhone|iPad/.test(navigator.platform ?? ''))
 	const { excalidrawAPI } = useExcalidrawStore(useShallow(state => ({
 		excalidrawAPI: state.excalidrawAPI,
@@ -247,6 +252,13 @@ export const ExcalidrawMenu = memo(function ExcalidrawMenu({ fileNameWithoutExte
 					icon={<Icon path={mdiBroom} size={0.75} />}
 					onSelect={onResetCanvas}>
 					{t('whiteboard', 'Reset the canvas')}
+				</MainMenu.Item>
+			)}
+			{onOpenTour && (
+				<MainMenu.Item
+					icon={<Icon path={mdiSchoolOutline} size={0.75} />}
+					onSelect={onOpenTour}>
+					{TOUR_LABEL}
 				</MainMenu.Item>
 			)}
 			<MainMenu.DefaultItems.Help />

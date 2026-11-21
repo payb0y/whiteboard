@@ -1,0 +1,99 @@
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import { describe, expect, it } from 'vitest'
+
+import { barLengthM, factsOf, scaleDeviation } from './facts'
+
+const state = (over: Record<string, unknown> = {}) => ({
+	selectedElementIds: {},
+	activeTool: { type: 'selection' },
+	pdfImport: null,
+	openSidebar: null,
+	...over,
+}) as Parameters<typeof factsOf>[1]
+
+const page = (customData: Record<string, unknown> = {}) => ({
+	id: 'p1',
+	type: 'image',
+	customData: { isPdf: true, ...customData },
+})
+
+describe('factsOf', () => {
+	it('knows nothing on an empty board', () => {
+		expect(factsOf([], state())).toEqual({
+			importing: false,
+			importFailed: false,
+			page: null,
+			pageSelected: false,
+			calibrated: false,
+			tool: 'other',
+			trenches: 0,
+			trees: 0,
+			zonesActive: false,
+			libraryOpen: false,
+		})
+	})
+
+	it('sees an import in progress, and a failed one apart from it', () => {
+		expect(factsOf([], state({ pdfImport: { stage: 'convert' } })).importing).toBe(true)
+		const failed = factsOf([], state({ pdfImport: { stage: 'error' } }))
+		expect([failed.importing, failed.importFailed]).toEqual([false, true])
+	})
+
+	it('finds the PDF page, its scale and whether it is the sample', () => {
+		const f = factsOf([page({ pdfCmPerPx: 6, practiceSample: true })], state())
+		expect(f.page).toEqual({ id: 'p1', cmPerPx: 6, isSample: true })
+		expect(f.calibrated).toBe(true)
+		expect(factsOf([page({ pdfCmPerPx: 0 })], state()).calibrated).toBe(false)
+		expect(factsOf([{ ...page(), isDeleted: true }], state()).page).toBeNull()
+	})
+
+	it('counts the page as selected when it or something on it is selected', () => {
+		const onPage = { id: 'r1', type: 'line', customData: { pdfParentId: 'p1' } }
+		const elsewhere = { id: 'x', type: 'rectangle' }
+		expect(factsOf([page(), onPage, elsewhere], state({ selectedElementIds: { p1: true } })).pageSelected).toBe(true)
+		expect(factsOf([page(), onPage, elsewhere], state({ selectedElementIds: { r1: true } })).pageSelected).toBe(true)
+		expect(factsOf([page(), onPage, elsewhere], state({ selectedElementIds: { x: true } })).pageSelected).toBe(false)
+	})
+
+	it('names the ruler and Vrij Tracé tools', () => {
+		expect(factsOf([], state({ activeTool: { type: 'custom', customType: 'ruler' } })).tool).toBe('ruler')
+		expect(factsOf([], state({ activeTool: { type: 'custom', customType: 'vrijtrace' } })).tool).toBe('vrijtrace')
+		expect(factsOf([], state({ activeTool: { type: 'custom', customType: 'textbubble' } })).tool).toBe('other')
+	})
+
+	it('counts sleuven and trees, and sees the zones activated', () => {
+		const els = [
+			page(),
+			{ id: 's1', type: 'line', customData: { tool: 'trench' } },
+			{ id: 's2', type: 'line', customData: { tool: 'trench' }, isDeleted: true },
+			{ id: 'ruler', type: 'line', customData: { tool: 'ruler' } },
+			{ id: 't1', type: 'ellipse', customData: { treeRing: { klasse: 'C1' } } },
+			{ id: 'n', type: 'trench', trench: { kind: 'network', activation: { fingerprint: 'x' } } },
+		]
+		const f = factsOf(els, state())
+		expect([f.trenches, f.trees, f.zonesActive]).toEqual([1, 1, true])
+		expect(factsOf([{ id: 'n', type: 'trench', trench: { kind: 'network', activation: null } }], state()).zonesActive).toBe(false)
+	})
+
+	it('sees the library tab open', () => {
+		expect(factsOf([], state({ openSidebar: { name: 'default', tab: 'library' } })).libraryOpen).toBe(true)
+		expect(factsOf([], state({ openSidebar: { name: 'default', tab: 'vrijtrace' } })).libraryOpen).toBe(false)
+	})
+})
+
+describe('scale check', () => {
+	it('measures how far a calibration is off', () => {
+		expect(scaleDeviation(6, 6)).toBe(0)
+		expect(scaleDeviation(6.6, 6)).toBeCloseTo(0.1, 6)
+		expect(scaleDeviation(null, 6)).toBeNull()
+	})
+
+	it('says what the 10 m bar measures with the user\'s scale', () => {
+		// a line drawn along the bar but entered as 8 m
+		expect(barLengthM(4.8, 6, 10)).toBeCloseTo(8, 6)
+	})
+})

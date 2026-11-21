@@ -112,6 +112,14 @@ $nc-page: ':is(#body-public, #body-user, body)';
 	.excalidraw__canvas.interactive { pointer-events: auto; }
 }
 
+// the highlighted control gets a ring inside its own box (never clipped by
+// its toolbar); the ghosts over the drawing stay plain
+.driver-active .practice .driver-active-element:not(.practice__ghost) {
+	outline: 2px solid $tour-primary;
+	outline-offset: -2px;
+	border-radius: 8px;
+}
+
 // Close always works, also in the middle of the tour
 .driver-active .practice__band,
 .driver-active .practice__band * {

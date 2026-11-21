@@ -54,6 +54,14 @@ type Step = {
 }
 
 const q = (selector: string) => () => document.querySelector(selector)
+/**
+ * A toolbar tool: Ruler and Vrij Tracé carry their test id on a hidden radio
+ * input, so point at the label around it, which is the visible button.
+ */
+const toolButton = (testId: string) => () => {
+	const el = document.querySelector(`[data-testid="${testId}"]`)
+	return el?.closest('label') ?? el
+}
 const dialogOpen = () => !!document.querySelector('[data-testid="ruler-calibration"]')
 const sidebarOpen = () => !!document.querySelector('.default-sidebar')
 
@@ -109,7 +117,7 @@ const STEPS: Step[] = [
 	{
 		id: 'ruler',
 		ch: 2,
-		target: q('[data-testid="toolbar-ruler"]'),
+		target: toolButton('toolbar-ruler'),
 		side: 'bottom',
 		title: STR.steps.ruler.title,
 		text: (f) => (f.pageSelected ? STR.steps.ruler.text : STR.steps.ruler.selectFirst),
@@ -174,7 +182,7 @@ const STEPS: Step[] = [
 	{
 		id: 'vt',
 		ch: 3,
-		target: q('[data-testid="toolbar-vrijtrace"]'),
+		target: toolButton('toolbar-vrijtrace'),
 		side: 'bottom',
 		title: STR.steps.vt.title,
 		text: (f) => (f.pageSelected ? STR.steps.vt.text : STR.steps.ruler.selectFirst.replace('<b>Ruler</b>', '<b>Vrij Tracé</b>')),
@@ -227,8 +235,7 @@ const STEPS: Step[] = [
 	{
 		id: 'zones',
 		ch: 3,
-		target: () => document.querySelector('[data-testid="vt-activate"]')
-			?? document.querySelector('[data-testid="toolbar-vrijtrace"]'),
+		target: () => document.querySelector('[data-testid="vt-activate"]') ?? toolButton('toolbar-vrijtrace')(),
 		textKey: () => String(!!document.querySelector('[data-testid="vt-activate"]')),
 		side: 'bottom',
 		align: 'end',
@@ -306,7 +313,8 @@ export class PracticeTour {
 			popoverClass: 'practice-tour',
 			overlayColor: '#17162a',
 			overlayOpacity: 0.45,
-			stagePadding: 6,
+			// 36 px tool buttons + 4 px stays inside the 44 px toolbar instead of poking out of it
+			stagePadding: 4,
 			stageRadius: 8,
 			// arrow keys would skip the steps the user has to do
 			allowKeyboardControl: false,

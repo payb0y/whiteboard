@@ -195,7 +195,8 @@ const STEPS: Step[] = [
 	{
 		id: 'bar',
 		ch: 3,
-		target: q('[data-testid="vt-bar"]'),
+		// the bar itself, not its full-width row
+		target: () => document.querySelector('[data-testid="vt-bar"] .vt-bar') ?? document.querySelector('[data-testid="vt-bar"]'),
 		side: 'bottom',
 		title: STR.steps.bar.title,
 		text: () => STR.steps.bar.text,

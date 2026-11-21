@@ -30,6 +30,15 @@ export type PageInfo = {
 	isSample: boolean
 }
 
+export type LineSettings = {
+	width: number | null
+	reference: string
+	/** null: the sleuf follows its page's zone settings */
+	redSide: string | null
+	workWidth: number | null
+	workSide: string | null
+}
+
 export type Facts = {
 	/** a PDF is being uploaded, converted or placed (not failed) */
 	importing: boolean
@@ -43,7 +52,12 @@ export type Facts = {
 	trees: number
 	zonesActive: boolean
 	libraryOpen: boolean
+	/** the first sleuf's own settings, which the bar changes while it is selected */
+	line: LineSettings | null
 }
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const str = (v: unknown) => (typeof v === 'string' ? v : null)
 
 /** the share of the scale that may differ from the sample's scale bar */
 export const SCALE_TOLERANCE = 0.1
@@ -71,6 +85,8 @@ export const factsOf = (
 	const selected = appState.selectedElementIds
 	const pageSelected = !!page && elements.some((el) =>
 		live(el) && selected[el.id] && (el.id === page.id || el.customData?.pdfParentId === page.id))
+	const trench = elements.find((el) => live(el) && el.type === 'line' && el.customData?.tool === 'trench')
+	const data = trench?.customData ?? {}
 	const stage = appState.pdfImport?.stage
 	const custom = appState.activeTool.type === 'custom' ? appState.activeTool.customType : null
 	return {
@@ -86,6 +102,15 @@ export const factsOf = (
 		zonesActive: elements.some((el) => live(el) && el.type === 'trench'
 			&& el.trench?.kind === 'network' && !!el.trench.activation),
 		libraryOpen: appState.openSidebar?.name === 'default' && appState.openSidebar.tab === 'library',
+		line: trench
+			? {
+				width: num(data.widthM),
+				reference: str(data.reference) ?? 'midden',
+				redSide: str(data.redSide),
+				workWidth: num(data.workWidthM),
+				workSide: str(data.workSide),
+			}
+			: null,
 	}
 }
 

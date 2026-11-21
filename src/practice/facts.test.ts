@@ -34,7 +34,16 @@ describe('factsOf', () => {
 			trees: 0,
 			zonesActive: false,
 			libraryOpen: false,
+			line: null,
 		})
+	})
+
+	it('reads the first sleuf\'s own settings', () => {
+		const line = { id: 's1', type: 'line', customData: { tool: 'trench', widthM: 1.5, reference: 'boven', redSide: 'onder', workWidthM: 2, workSide: 'beide' } }
+		expect(factsOf([page(), line], state()).line).toEqual({ width: 1.5, reference: 'boven', redSide: 'onder', workWidth: 2, workSide: 'beide' })
+		// a sleuf drawn without its own zone settings follows its page
+		const bare = { id: 's2', type: 'line', customData: { tool: 'trench', widthM: 1 } }
+		expect(factsOf([bare], state()).line).toEqual({ width: 1, reference: 'midden', redSide: null, workWidth: null, workSide: null })
 	})
 
 	it('sees an import in progress, and a failed one apart from it', () => {

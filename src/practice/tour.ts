@@ -22,6 +22,12 @@ export type TourContext = {
 	showOverview: () => void
 	/** pick Vrij Tracé again (placing a library item switches to selection) */
 	pickVrijTrace: () => void
+	/** the selection tool, to click a tree (Vrij Tracé would start a sleuf) */
+	pickSelection: () => void
+	/** select the first sleuf with Vrij Tracé on: the bar's settings change it */
+	selectTrench: () => void
+	/** select the first tree: its card shows in the sidebar */
+	selectTree: () => void
 }
 
 /** what a step's own buttons may do with the tour */
@@ -43,10 +49,11 @@ type Step = {
 	align?: 'start' | 'center' | 'end'
 	/**
 	 * For steps the user has to do: where to go once the facts say it is
-	 * done ('next', or a step id), or null to stay. Steps without it have
+	 * done ('next', or a step id), or null to stay. `entry` is the facts as
+	 * the step began, for steps that wait for a change. Steps without it have
 	 * a Next button.
 	 */
-	advance?: (f: Facts) => string | null
+	advance?: (f: Facts, entry: Facts) => string | null
 	/** changes when the step's text should be shown again */
 	textKey?: (f: Facts) => string
 	render?: (popover: PopoverDOM, f: Facts, tour: TourHandle) => void
@@ -65,6 +72,14 @@ const toolButton = (testId: string) => () => {
 	return el?.closest('label') ?? el
 }
 const dialogOpen = () => !!document.querySelector('[data-testid="ruler-calibration"]')
+/** a group of the Vrij Tracé bar, by its caption ("1 Uitlijnen") */
+const barGroup = (caption: string) => q(`.vt-group[aria-label="${caption}"]`)
+/** zones activated for the sleuven as they are now (not a concept) */
+const zonesConfirmed = () => document.querySelector('[data-testid="vt-activate"]')?.getAttribute('aria-pressed') === 'true'
+const snapped = () => !!document.querySelector('[data-testid="vt-snap-90"][aria-pressed="true"], [data-testid="vt-snap-45"][aria-pressed="true"]')
+const treeCard = q('[data-testid="vt-selected-tree"]')
+const lineChanged = (f: Facts, entry: Facts, keys: (keyof NonNullable<Facts['line']>)[]) =>
+	!!f.line && !!entry.line && keys.some((k) => f.line![k] !== entry.line![k])
 const sidebarOpen = () => !!document.querySelector('.default-sidebar')
 
 const button = (label: string, note: string, onClick: () => void, primary = false) => {
@@ -193,13 +208,15 @@ const STEPS: Step[] = [
 		advance: (f) => (f.tool === 'vrijtrace' ? 'next' : null),
 	},
 	{
-		id: 'bar',
+		id: 'snap',
 		ch: 3,
-		// the bar itself, not its full-width row
-		target: () => document.querySelector('[data-testid="vt-bar"] .vt-bar') ?? document.querySelector('[data-testid="vt-bar"]'),
+		target: barGroup('1 Uitlijnen'),
 		side: 'bottom',
-		title: STR.steps.bar.title,
-		text: () => STR.steps.bar.text,
+		align: 'start',
+		title: STR.steps.snap.title,
+		text: () => STR.steps.snap.text,
+		doIt: STR.steps.snap.doIt,
+		advance: () => (snapped() ? 'next' : null),
 	},
 	{
 		id: 'trench',
@@ -210,6 +227,26 @@ const STEPS: Step[] = [
 		text: () => STR.steps.trench.text,
 		doIt: STR.steps.trench.doIt,
 		advance: (f) => (f.trenches > 0 ? 'next' : null),
+	},
+	{
+		id: 'wider',
+		ch: 3,
+		target: () => document.querySelector('[data-testid="vt-width-input"]')?.closest('.vt-range') ?? null,
+		side: 'bottom',
+		title: STR.steps.wider.title,
+		text: () => STR.steps.wider.text,
+		doIt: STR.steps.wider.doIt,
+		advance: (f, entry) => (lineChanged(f, entry, ['width']) ? 'next' : null),
+	},
+	{
+		id: 'reference',
+		ch: 3,
+		target: q('[data-testid="vt-reference"]'),
+		side: 'bottom',
+		title: STR.steps.reference.title,
+		text: () => STR.steps.reference.text,
+		doIt: STR.steps.reference.doIt,
+		advance: (f, entry) => (lineChanged(f, entry, ['reference']) ? 'next' : null),
 	},
 	{
 		id: 'library',
@@ -247,8 +284,70 @@ const STEPS: Step[] = [
 		title: STR.steps.zones.title,
 		text: () => (document.querySelector('[data-testid="vt-activate"]') ? STR.steps.zones.text : STR.steps.zones.pickTool),
 		doIt: STR.steps.zones.doIt,
-		advance: (f) => (f.zonesActive ? 'next' : null),
+		advance: () => (zonesConfirmed() ? 'next' : null),
 		onEnter: (ctx) => ctx.pickVrijTrace(),
+	},
+	{
+		id: 'treeClick',
+		ch: 3,
+		target: q('[data-practice-ghost="tree"]:not([hidden])'),
+		side: 'right',
+		title: STR.steps.treeClick.title,
+		text: () => STR.steps.treeClick.text,
+		doIt: STR.steps.treeClick.doIt,
+		advance: () => (treeCard() ? 'next' : null),
+		onEnter: (ctx) => ctx.pickSelection(),
+	},
+	{
+		id: 'card',
+		ch: 3,
+		target: treeCard,
+		side: 'left',
+		title: STR.steps.card.title,
+		text: () => STR.steps.card.text,
+	},
+	{
+		id: 'redSide',
+		ch: 3,
+		target: q('[data-testid="vt-red-side"]'),
+		side: 'bottom',
+		title: STR.steps.redSide.title,
+		text: () => STR.steps.redSide.text,
+		doIt: STR.steps.redSide.doIt,
+		advance: (f, entry) => (lineChanged(f, entry, ['redSide']) ? 'next' : null),
+		onEnter: (ctx) => ctx.selectTrench(),
+	},
+	{
+		id: 'work',
+		ch: 3,
+		target: barGroup('4 Werkruimte'),
+		side: 'bottom',
+		align: 'end',
+		title: STR.steps.work.title,
+		text: () => STR.steps.work.text,
+		doIt: STR.steps.work.doIt,
+		advance: (f, entry) => (lineChanged(f, entry, ['workWidth', 'workSide']) ? 'next' : null),
+		onEnter: (ctx) => ctx.selectTrench(),
+	},
+	{
+		id: 'reactivate',
+		ch: 3,
+		target: q('[data-testid="vt-activate"]'),
+		side: 'bottom',
+		align: 'end',
+		title: STR.steps.reactivate.title,
+		text: () => STR.steps.reactivate.text,
+		doIt: STR.steps.reactivate.doIt,
+		advance: () => (zonesConfirmed() ? 'next' : null),
+	},
+	{
+		id: 'treeAgain',
+		ch: 3,
+		target: treeCard,
+		side: 'left',
+		title: STR.steps.treeAgain.title,
+		text: () => STR.steps.treeAgain.text,
+		onEnter: (ctx) => ctx.selectTree(),
 	},
 	{
 		id: 'overview',
@@ -281,10 +380,13 @@ export class PracticeTour {
 	private facts: Facts
 	private moving = false
 	private shownKey = ''
+	/** the facts as the current step began */
+	private entry: Facts
 	private keeper: MutationObserver | null = null
 
 	constructor(public readonly ctx: TourContext, initial: Facts) {
 		this.facts = initial
+		this.entry = initial
 	}
 
 	get active() {
@@ -353,6 +455,7 @@ export class PracticeTour {
 				this.keepMarked(el ?? null)
 			},
 		})
+		this.entry = this.facts
 		this.drv.drive()
 	}
 
@@ -409,7 +512,7 @@ export class PracticeTour {
 		}
 		const index = this.drv.getActiveIndex() ?? 0
 		const s = this.steps[index]
-		const next = s?.advance?.(facts)
+		const next = s?.advance?.(facts, this.entry)
 		if (next) {
 			this.goTo(next === 'next' ? this.steps[index + 1]?.id : next)
 		} else if (s?.textKey && s.textKey(facts) !== this.shownKey) {
@@ -434,6 +537,7 @@ export class PracticeTour {
 			}
 			if (this.steps[index].target() || Date.now() - started > 2500) {
 				this.moving = false
+				this.entry = this.facts
 				this.drv.moveTo(index)
 				return
 			}

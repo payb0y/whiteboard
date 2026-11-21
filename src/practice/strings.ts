@@ -87,14 +87,25 @@ export const STR = {
 			text: 'With <b>Vrij Tracé</b> you draw trenches (sleuven) and see straight away whether trees keep enough room.',
 			doIt: 'Click Vrij Tracé',
 		},
-		bar: {
-			title: 'The settings',
-			text: 'In this bar you set the trench width, the drawing reference and the zones. What you change applies to the selected trench, or to the next one you draw.',
+		snap: {
+			title: 'Straight or free',
+			text: '<b>1 Uitlijnen</b> sets how a trench snaps while you draw. With <b>90°</b> or <b>45°</b> your line is straightened when you let go; <b>Vrij</b> keeps it as you drew it.',
+			doIt: 'Click 90°',
 		},
 		trench: {
 			title: 'Draw a trench',
-			text: 'Draw a trench freehand, for example along the street. At 90° or 45° the line is straightened when you let go.',
+			text: 'Draw a trench freehand, for example along the street. It snaps straight when you let go.',
 			doIt: 'Drag across the drawing',
+		},
+		wider: {
+			title: 'Make it wider',
+			text: 'The trench you drew is selected, so <b>2 Sleuf</b> changes it. Make it wider, for example 1,50 m, and watch it grow.',
+			doIt: 'Change the width',
+		},
+		reference: {
+			title: 'Which line did you draw?',
+			text: 'The <b>Tekenreferentie</b> says whether the line you drew is the middle of the trench or one of its edges. Choose an edge, for example <b>Bovenrand</b>: your line becomes that edge and the trench moves.',
+			doIt: 'Choose an edge',
 		},
 		library: {
 			title: 'Add a tree',
@@ -103,14 +114,42 @@ export const STR = {
 		},
 		tree: {
 			title: 'Choose a tree',
-			text: 'Click a tree, or drag it onto the drawing close to your trench. The distance is measured from its outer ring.',
+			text: 'Drag a tree onto the drawing next to your trench, above or below it but not on it. (Clicking a tree puts it in the middle of the view.) The distance is measured from its outer ring.',
 			doIt: 'Click the tree',
 		},
 		zones: {
 			title: 'Activate the zones',
-			text: 'Move the tree closer to the trench if you like. Then switch on the zones: damage prevention (schadepreventie) and working space (werkruimte). A tree that falls inside turns red.',
+			text: 'If the tree landed on the trench, drag it beside it first. Then switch on the zones: <b>3 Schadepreventie</b> (always 2,00 m from the trench edge) and <b>4 Werkruimte</b>. A tree inside damage prevention turns red.',
 			pickTool: 'First pick <b>Vrij Tracé</b> again; the bar then shows <b>Activeer zones</b>.',
 			doIt: 'Click Activeer zones',
+		},
+		treeClick: {
+			title: 'Click the tree',
+			text: 'Click the tree on the drawing to see how it is doing.',
+			doIt: 'Click the tree',
+		},
+		card: {
+			title: 'Read its card',
+			text: 'The card shows the distance from the tree\'s outer ring to the trench, and which zones it touches. Red means a conflict with damage prevention.',
+		},
+		redSide: {
+			title: 'Damage prevention on one side',
+			text: 'Damage prevention can count on both sides of the trench or on one. Choose the side away from your tree, for example <b>Onder</b> if the tree is above the trench. The zones turn dashed: a <b>concept</b>, not yet confirmed.',
+			doIt: 'Choose a side',
+		},
+		work: {
+			title: 'Working space',
+			text: '<b>4 Werkruimte</b> is the room needed beside the trench, measured from its edge. Change its width, or choose its side.',
+			doIt: 'Change the width or the side',
+		},
+		reactivate: {
+			title: 'Confirm again',
+			text: 'Dashed zones and <b>CONCEPT</b> on the drawing mean: not confirmed. After every change, activate the zones again.',
+			doIt: 'Click Activeer zones',
+		},
+		treeAgain: {
+			title: 'Check the tree again',
+			text: 'The card follows the confirmed zones. Is the tree clear of damage prevention now? If not, try the other side, or move the tree away from the trench.',
 		},
 		overview: {
 			title: 'Everything in one overview',

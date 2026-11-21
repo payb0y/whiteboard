@@ -59,6 +59,23 @@ const place = (ghost: HTMLElement | null, box: { x: number, y: number, w: number
 	return moved
 }
 
+/** a tree's outer ring (what Vrij Tracé measures from) */
+const isTreeRing = (el: { type: string, isDeleted?: boolean, customData?: Record<string, unknown> }) =>
+	!el.isDeleted && el.type === 'ellipse' && typeof el.customData?.treeRing === 'object' && el.customData.treeRing !== null
+
+/** an element's box on screen, in the board's own px */
+const ringBox = (
+	el: { x: number, y: number, width: number, height: number } | undefined,
+	appState: { zoom: { value: number }, scrollX: number, scrollY: number },
+) => (el
+	? {
+		x: (el.x + appState.scrollX) * appState.zoom.value,
+		y: (el.y + appState.scrollY) * appState.zoom.value,
+		w: el.width * appState.zoom.value,
+		h: el.height * appState.zoom.value,
+	}
+	: null)
+
 export default function PracticeBoard() {
 	const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
 	const initialChoice = useMemo(() => parseChoice(new URLSearchParams(window.location.search).get('chapter')), [])
@@ -72,6 +89,7 @@ export default function PracticeBoard() {
 
 	const pageGhost = useRef<HTMLDivElement>(null)
 	const barGhost = useRef<HTMLDivElement>(null)
+	const treeGhost = useRef<HTMLDivElement>(null)
 	const factsRef = useRef<Facts>(factsOf([], { selectedElementIds: {}, activeTool: { type: 'selection' } }))
 	const tourRef = useRef<PracticeTour | null>(null)
 	const startedRef = useRef(false)
@@ -120,6 +138,31 @@ export default function PracticeBoard() {
 		pickVrijTrace: () => {
 			if (api && factsRef.current.tool !== 'vrijtrace') {
 				api.setActiveTool({ type: 'custom', customType: 'vrijtrace' })
+			}
+		},
+		pickSelection: () => {
+			api?.setActiveTool({ type: 'selection' })
+		},
+		selectTrench: () => {
+			if (!api) {
+				return
+			}
+			if (factsRef.current.tool !== 'vrijtrace') {
+				api.setActiveTool({ type: 'custom', customType: 'vrijtrace' })
+			}
+			const line = api.getSceneElements().find((el) => el.type === 'line' && el.customData?.tool === 'trench')
+			if (line) {
+				api.updateScene({ appState: { selectedElementIds: { [line.id]: true } } })
+			}
+		},
+		selectTree: () => {
+			if (!api) {
+				return
+			}
+			api.setActiveTool({ type: 'selection' })
+			const ring = api.getSceneElements().find(isTreeRing)
+			if (ring) {
+				api.updateScene({ appState: { selectedElementIds: { [ring.id]: true } } })
 			}
 		},
 	}), [api])
@@ -192,6 +235,7 @@ export default function PracticeBoard() {
 					h: (bar.y1 - bar.y0 + 0.07) * box.h,
 				}
 				: null),
+			place(treeGhost.current, ringBox(elements.find(isTreeRing), appState)),
 		].some(Boolean)
 		tourRef.current?.update(facts)
 		if (moved) {
@@ -237,6 +281,7 @@ export default function PracticeBoard() {
 				/>
 				<div className="practice__ghost" data-practice-ghost="page" ref={pageGhost} hidden />
 				<div className="practice__ghost" data-practice-ghost="bar" ref={barGhost} hidden />
+				<div className="practice__ghost" data-practice-ghost="tree" ref={treeGhost} hidden />
 				{choosing && (
 					<div className="practice__start" role="dialog" aria-labelledby="practice-start-title">
 						<h2 id="practice-start-title">{STR.start.title}</h2>

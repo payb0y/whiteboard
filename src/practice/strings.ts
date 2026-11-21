@@ -103,12 +103,12 @@ export const STR = {
 		},
 		tree: {
 			title: 'Choose a tree',
-			text: 'Click a tree to put it on the drawing, then drag it close to your trench. The distance is measured from its outer ring.',
+			text: 'Click a tree, or drag it onto the drawing close to your trench. The distance is measured from its outer ring.',
 			doIt: 'Click the tree',
 		},
 		zones: {
 			title: 'Activate the zones',
-			text: 'Is the trench done? Then switch on the zones: damage prevention (schadepreventie) and working space (werkruimte). A tree that falls inside turns red.',
+			text: 'Move the tree closer to the trench if you like. Then switch on the zones: damage prevention (schadepreventie) and working space (werkruimte). A tree that falls inside turns red.',
 			pickTool: 'First pick <b>Vrij Tracé</b> again; the bar then shows <b>Activeer zones</b>.',
 			doIt: 'Click Activeer zones',
 		},

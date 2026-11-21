@@ -51,6 +51,8 @@ type Step = {
 	textKey?: (f: Facts) => string
 	render?: (popover: PopoverDOM, f: Facts, tour: TourHandle) => void
 	onEnter?: (ctx: TourContext) => void
+	/** the overlay lets clicks and drags through (drop a tree on the drawing, move it) */
+	free?: boolean
 }
 
 const q = (selector: string) => () => document.querySelector(selector)
@@ -226,6 +228,7 @@ const STEPS: Step[] = [
 		id: 'tree',
 		ch: 3,
 		target: q('[data-item-id="inzicht-boom-c1-zonder"]'),
+		free: true,
 		side: 'left',
 		title: STR.steps.tree.title,
 		text: () => STR.steps.tree.text,
@@ -237,6 +240,7 @@ const STEPS: Step[] = [
 		ch: 3,
 		target: () => document.querySelector('[data-testid="vt-activate"]') ?? toolButton('toolbar-vrijtrace')(),
 		textKey: () => String(!!document.querySelector('[data-testid="vt-activate"]')),
+		free: true,
 		side: 'bottom',
 		align: 'end',
 		title: STR.steps.zones.title,
@@ -264,6 +268,8 @@ const STEPS: Step[] = [
 		text: () => STR.steps.final.text,
 	},
 ]
+
+const FREE_CLASS = 'practice-tour--free'
 
 const chapterLabel = (ch: Chapter | 0) => (ch ? STR.chapters[ch] : STR.steps.final.chapter)
 
@@ -356,6 +362,7 @@ export class PracticeTour {
 		popover.description.innerHTML = s.text(this.facts)
 			+ (s.doIt ? `<span class="practice-tour__do">${s.doIt}</span>` : '')
 		popover.footer.style.display = 'flex'
+		document.documentElement.classList.toggle(FREE_CLASS, !!s.free)
 		if (s.advance) {
 			// driver.js focuses the first button in the popover, else the highlighted
 			// element; a focused sidebar tab switches itself (Radix), skipping the step.
@@ -421,6 +428,7 @@ export class PracticeTour {
 		const d = this.drv
 		this.drv = null
 		d?.destroy()
+		document.documentElement.classList.remove(FREE_CLASS)
 	}
 
 }

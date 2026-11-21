@@ -120,6 +120,14 @@ $nc-page: ':is(#body-public, #body-user, body)';
 	border-radius: 8px;
 }
 
+// steps marked free (tour.ts): the overlay still dims but lets clicks and drags
+// through, so a library item can be dropped on the drawing and moved
+// (driver.js sets pointer-events inline on the overlay's path, hence !important)
+.practice-tour--free .driver-overlay,
+.practice-tour--free .driver-overlay path {
+	pointer-events: none !important;
+}
+
 // Close always works, also in the middle of the tour
 .driver-active .practice__band,
 .driver-active .practice__band * {

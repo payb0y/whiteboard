@@ -1,3 +1,0 @@
-/*! third party licenses: js/vendor.LICENSE.txt */
-import{R as o}from"./whiteboard-main.mjs";const u=t=>{let e;const n=new Set,s=(c,S)=>{const a=typeof c=="function"?c(e):c;if(!Object.is(a,e)){const g=e;e=S??(typeof a!="object"||a===null)?a:Object.assign({},e,a),n.forEach(f=>f(e,g))}},i=()=>e,r={setState:s,getState:i,getInitialState:()=>l,subscribe:c=>(n.add(c),()=>n.delete(c))},l=e=t(s,i,r);return r},d=(t=>t?u(t):u),p=t=>t;function j(t,e=p){const n=o.useSyncExternalStore(t.subscribe,o.useCallback(()=>e(t.getState()),[t,e]),o.useCallback(()=>e(t.getInitialState()),[t,e]));return o.useDebugValue(n),n}const b=t=>{const e=d(t),n=s=>j(e,s);return Object.assign(n,e),n},m=(t=>t?b(t):b);export{m as c};
-//# sourceMappingURL=react-ClePEdqO.chunk.mjs.map

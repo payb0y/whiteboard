@@ -44,7 +44,7 @@ type Step = {
 	/**
 	 * For steps the user has to do: where to go once the facts say it is
 	 * done ('next', or a step id), or null to stay. Steps without it have
-	 * a Volgende button.
+	 * a Next button.
 	 */
 	advance?: (f: Facts) => string | null
 	/** changes when the step's text should be shown again */
@@ -152,7 +152,7 @@ const STEPS: Step[] = [
 			}
 			const off = scaleDeviation(f.page.cmPerPx, sampleCmPerPx())
 			return off !== null && off > SCALE_TOLERANCE
-				? STR.steps.scale.wrong(barLengthM(f.page.cmPerPx!, sampleCmPerPx(), SAMPLE.scaleBar.metres).toFixed(1).replace('.', ','))
+				? STR.steps.scale.wrong(barLengthM(f.page.cmPerPx!, sampleCmPerPx(), SAMPLE.scaleBar.metres).toFixed(1))
 				: STR.steps.scale.good
 		},
 		render: (popover, f, tour) => {
@@ -177,7 +177,7 @@ const STEPS: Step[] = [
 		target: q('[data-testid="toolbar-vrijtrace"]'),
 		side: 'bottom',
 		title: STR.steps.vt.title,
-		text: (f) => (f.pageSelected ? STR.steps.vt.text : STR.steps.ruler.selectFirst.replace('<b>Liniaal</b>', '<b>Vrij Tracé</b>')),
+		text: (f) => (f.pageSelected ? STR.steps.vt.text : STR.steps.ruler.selectFirst.replace('<b>Ruler</b>', '<b>Vrij Tracé</b>')),
 		textKey: (f) => String(f.pageSelected),
 		doIt: STR.steps.vt.doIt,
 		advance: (f) => (f.tool === 'vrijtrace' ? 'next' : null),
@@ -311,7 +311,7 @@ export class PracticeTour {
 			// arrow keys would skip the steps the user has to do
 			allowKeyboardControl: false,
 			onPopoverRender: (popover, { state }) => this.fill(popover, state.activeIndex ?? 0),
-			// Volgende goes the same way as a done step: prepare, then wait for the target
+			// Next goes the same way as a done step: prepare, then wait for the target
 			onNextClick: (_el, _step, { state }) => {
 				const next = this.steps[(state.activeIndex ?? 0) + 1]
 				if (next) {

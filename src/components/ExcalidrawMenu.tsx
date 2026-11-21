@@ -18,8 +18,8 @@ import { useExcalidrawStore } from '../stores/useExcalidrawStore'
 import type { RecordingHookState } from '../types/recording'
 import type { PresentationState } from '../types/presentation'
 
-// Dutch like the rest of the tour (src/practice/strings.ts)
-const TOUR_LABEL = 'Rondleiding'
+// as in the tour's own text (src/practice/strings.ts)
+const TOUR_LABEL = 'Guided tour'
 
 interface ExcalidrawMenuProps {
 	fileNameWithoutExtension: string

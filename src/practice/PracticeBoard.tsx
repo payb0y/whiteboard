@@ -15,8 +15,6 @@ import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI, LibraryItems } from '@nextcloud/excalidraw/dist/types/excalidraw/types'
 
 import { MAX_PDF_IMPORT_MB } from '../constants/pdf'
-import { useThemeHandling } from '../hooks/useThemeHandling'
-import { useLangStore } from '../stores/useLangStore'
 import { libraryItemsFromFiles } from '../utils/libraryItems'
 import logger from '../utils/logger'
 import { factsOf } from './facts'
@@ -65,8 +63,6 @@ export default function PracticeBoard() {
 	const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
 	const initialChoice = useMemo(() => parseChoice(new URLSearchParams(window.location.search).get('chapter')), [])
 	const [choosing, setChoosing] = useState(initialChoice === null)
-	const { theme } = useThemeHandling()
-	const lang = useLangStore((state) => state.lang)
 	const pdfApiUrl = useMemo(() => loadState('whiteboard', 'pdfApiUrl', '') || undefined, [])
 	const vrijTraceEnabled = useMemo(() => loadState<boolean>('whiteboard', 'vrijTraceEnabled', false) === true, [])
 	const vrijTraceUser = useMemo(() => {
@@ -207,7 +203,7 @@ export default function PracticeBoard() {
 
 	return (
 		<div className="practice">
-			{/* on <body>, above the tour's overlay, so Sluiten always works; a spacer keeps its room */}
+			{/* on <body>, above the tour's overlay, so Close always works; a spacer keeps its room */}
 			<div className="practice__band-space" />
 			{createPortal(
 				<div className="practice__band">
@@ -226,9 +222,10 @@ export default function PracticeBoard() {
 					maxPdfFileSizeMB={MAX_PDF_IMPORT_MB}
 					vrijTraceEnabled={vrijTraceEnabled}
 					vrijTraceUser={vrijTraceUser}
-					theme={theme}
+					// light and English for now, whatever the user's theme and language: the tour's text is English
+					theme="light"
 					name={STR.band}
-					langCode={lang}
+					langCode="en"
 					UIOptions={{
 						canvasActions: {
 							loadScene: false,

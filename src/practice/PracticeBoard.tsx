@@ -265,6 +265,7 @@ export default function PracticeBoard() {
 					pdfApiUrl={pdfApiUrl}
 					maxPdfFileSizeMB={MAX_PDF_IMPORT_MB}
 					vrijTraceEnabled={vrijTraceEnabled}
+					personalLibrary={false}
 					vrijTraceUser={vrijTraceUser}
 					// light and English for now, whatever the user's theme and language: the tour's text is English
 					theme="light"

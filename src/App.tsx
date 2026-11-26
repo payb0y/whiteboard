@@ -660,6 +660,8 @@ export default function App({
 					pdfApiUrl={pdfApiUrl}
 					maxPdfFileSizeMB={MAX_PDF_IMPORT_MB}
 					vrijTraceEnabled={vrijTraceEnabled && !isReadOnly && !isVersionPreview}
+					// only the In Zicht library: no personal library, its menu or Add to library
+					personalLibrary={false}
 					vrijTraceUser={vrijTraceUser}
 					onVrijTraceEditing={onVrijTraceEditing}
 					onPointerUpdate={onPointerUpdate}

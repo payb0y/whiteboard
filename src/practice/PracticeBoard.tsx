@@ -29,10 +29,13 @@ const Excalidraw = memo(ExcalidrawComponent)
 
 export const PRACTICE_CLOSE_MESSAGE = 'whiteboard-practice-close'
 
+type Box = { x: number, y: number, w: number, h: number }
+type View = { zoom: { value: number }, scrollX: number, scrollY: number }
+
 type Choice = 'all' | Chapter
 
 const parseChoice = (value: string | null): Choice | null =>
-	value === 'all' ? 'all' : value === '1' || value === '2' || value === '3' ? Number(value) as Chapter : null
+	value === 'all' ? 'all' : value === '1' || value === '2' || value === '3' || value === '4' ? Number(value) as Chapter : null
 
 const closePractice = () => {
 	if (window.parent !== window) {
@@ -63,6 +66,12 @@ const place = (ghost: HTMLElement | null, box: { x: number, y: number, w: number
 const isTreeRing = (el: { type: string, isDeleted?: boolean, customData?: Record<string, unknown> }) =>
 	!el.isDeleted && el.type === 'ellipse' && typeof el.customData?.treeRing === 'object' && el.customData.treeRing !== null
 
+/** a bubble's tail tip as a scene box of no size */
+const bubbleTip = (elements: readonly { id: string, anchor?: { x: number, y: number } }[], id: string | undefined): Box | null => {
+	const anchor = id ? elements.find((el) => el.id === id)?.anchor : undefined
+	return anchor ? { x: anchor.x, y: anchor.y, w: 0, h: 0 } : null
+}
+
 /** an element's box on screen, in the board's own px */
 const ringBox = (
 	el: { x: number, y: number, width: number, height: number } | undefined,
@@ -73,6 +82,34 @@ const ringBox = (
 		y: (el.y + appState.scrollY) * appState.zoom.value,
 		w: el.width * appState.zoom.value,
 		h: el.height * appState.zoom.value,
+	}
+	: null)
+
+/** elements' box in scene units, points included (a line's points can run left of or above its x, y) */
+const sceneBounds = (els: readonly { x: number, y: number, width: number, height: number, points?: readonly (readonly number[])[] }[]) => {
+	if (!els.length) {
+		return null
+	}
+	let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+	for (const el of els) {
+		const pts = el.points?.length ? el.points.map(([px, py]) => [el.x + px, el.y + py]) : [[el.x, el.y], [el.x + el.width, el.y + el.height]]
+		for (const [px, py] of pts) {
+			x0 = Math.min(x0, px)
+			y0 = Math.min(y0, py)
+			x1 = Math.max(x1, px)
+			y1 = Math.max(y1, py)
+		}
+	}
+	return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+/** a scene box on screen, grown by a margin in screen px (more on top: a turn handle sits above) */
+const toScreen = (b: Box | null, view: View, pad = 0, padTop = pad): Box | null => (b
+	? {
+		x: (b.x + view.scrollX) * view.zoom.value - pad,
+		y: (b.y + view.scrollY) * view.zoom.value - padTop,
+		w: b.w * view.zoom.value + 2 * pad,
+		h: b.h * view.zoom.value + pad + padTop,
 	}
 	: null)
 
@@ -90,6 +127,8 @@ export default function PracticeBoard() {
 	const pageGhost = useRef<HTMLDivElement>(null)
 	const barGhost = useRef<HTMLDivElement>(null)
 	const treeGhost = useRef<HTMLDivElement>(null)
+	const anchorGhost = useRef<HTMLDivElement>(null)
+	const symbolGhost = useRef<HTMLDivElement>(null)
 	const factsRef = useRef<Facts>(factsOf([], { selectedElementIds: {}, activeTool: { type: 'selection' } }))
 	const tourRef = useRef<PracticeTour | null>(null)
 	const startedRef = useRef(false)
@@ -165,6 +204,43 @@ export default function PracticeBoard() {
 				api.updateScene({ appState: { selectedElementIds: { [ring.id]: true } } })
 			}
 		},
+		selectRuler: () => {
+			if (!api) {
+				return
+			}
+			const ruler = api.getSceneElements().find((el) => el.type === 'line' && el.customData?.tool === 'ruler')
+			api.setActiveTool({ type: 'selection' })
+			if (ruler) {
+				api.updateScene({ appState: { selectedElementIds: { [ruler.id]: true } } })
+			}
+		},
+		closeSidebar: () => {
+			api?.updateScene({ appState: { openSidebar: null } })
+		},
+		selectBubble: () => {
+			const bubble = factsRef.current.bubble
+			if (!api || !bubble) {
+				return
+			}
+			api.setActiveTool({ type: 'selection' })
+			api.updateScene({ appState: { selectedElementIds: { [bubble.id]: true } } })
+		},
+		openLibrary: () => {
+			api?.updateScene({ appState: { openSidebar: { name: 'default', tab: 'library' } } })
+		},
+		selectSymbol: () => {
+			const symbol = factsRef.current.symbol
+			if (!api || !symbol) {
+				return
+			}
+			api.setActiveTool({ type: 'selection' })
+			api.updateScene({
+				appState: {
+					selectedElementIds: Object.fromEntries(symbol.ids.map((id) => [id, true])),
+					selectedGroupIds: symbol.groupId ? { [symbol.groupId]: true } : {},
+				},
+			})
+		},
 	}), [api])
 
 	const start = useCallback(async (choice: Choice) => {
@@ -172,7 +248,7 @@ export default function PracticeBoard() {
 			return
 		}
 		setChoosing(false)
-		const chapters = (choice === 'all' ? [1, 2, 3] as Chapter[] : [choice])
+		const chapters = (choice === 'all' ? [1, 2, 3, 4] as Chapter[] : [choice])
 			.filter((ch) => ch !== 3 || vrijTraceEnabled)
 		if (!chapters.length) {
 			return
@@ -236,6 +312,10 @@ export default function PracticeBoard() {
 				}
 				: null),
 			place(treeGhost.current, ringBox(elements.find(isTreeRing), appState)),
+			// the dot at the tip of the first bubble's tail
+			place(anchorGhost.current, toScreen(bubbleTip(elements, facts.bubble?.id), appState, 14)),
+			// the Gevelinvoer, with room above it for its turn handle
+			place(symbolGhost.current, toScreen(sceneBounds(elements.filter((el) => facts.symbol?.ids.includes(el.id))), appState, 12, 34)),
 		].some(Boolean)
 		tourRef.current?.update(facts)
 		if (moved) {
@@ -243,7 +323,7 @@ export default function PracticeBoard() {
 		}
 	}, [])
 
-	const chapters: Chapter[] = vrijTraceEnabled ? [1, 2, 3] : [1, 2]
+	const chapters: Chapter[] = vrijTraceEnabled ? [1, 2, 3, 4] : [1, 2, 4]
 
 	return (
 		<div className="practice">
@@ -283,6 +363,8 @@ export default function PracticeBoard() {
 				<div className="practice__ghost" data-practice-ghost="page" ref={pageGhost} hidden />
 				<div className="practice__ghost" data-practice-ghost="bar" ref={barGhost} hidden />
 				<div className="practice__ghost" data-practice-ghost="tree" ref={treeGhost} hidden />
+				<div className="practice__ghost" data-practice-ghost="anchor" ref={anchorGhost} hidden />
+				<div className="practice__ghost" data-practice-ghost="symbol" ref={symbolGhost} hidden />
 				{choosing && (
 					<div className="practice__start" role="dialog" aria-labelledby="practice-start-title">
 						<h2 id="practice-start-title">{STR.start.title}</h2>

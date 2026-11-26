@@ -12,6 +12,13 @@ type SceneElement = {
 	id: string
 	type: string
 	isDeleted?: boolean
+	strokeColor?: string
+	angle?: number
+	groupIds?: readonly string[]
+	containerId?: string | null
+	text?: string
+	/** a text bubble's tail tip */
+	anchor?: { x: number, y: number }
 	customData?: Record<string, unknown>
 	trench?: { kind?: string, activation?: unknown } | null
 }
@@ -21,6 +28,7 @@ type BoardState = {
 	selectedElementIds: Readonly<Record<string, true>>
 	activeTool: { type: string, customType?: string | null }
 	openSidebar?: { name: string, tab?: string } | null
+	editingTextElement?: unknown
 }
 
 export type PageInfo = {
@@ -39,6 +47,20 @@ export type LineSettings = {
 	workSide: string | null
 }
 
+export type BubbleInfo = {
+	id: string
+	/** the tail's tip, rounded, as "x,y": a step waits for it to change */
+	anchor: string
+	hasText: boolean
+}
+
+export type SymbolInfo = {
+	ids: string[]
+	groupId: string | null
+	/** in radians, as its first part is turned */
+	angle: number
+}
+
 export type Facts = {
 	/** a PDF is being uploaded, converted or placed (not failed) */
 	importing: boolean
@@ -47,14 +69,25 @@ export type Facts = {
 	/** the page, or something on it, is selected: Liniaal and Vrij Tracé can be used */
 	pageSelected: boolean
 	calibrated: boolean
-	tool: 'ruler' | 'vrijtrace' | 'other'
+	tool: 'ruler' | 'vrijtrace' | 'textbubble' | 'other'
 	trenches: number
 	trees: number
 	zonesActive: boolean
 	libraryOpen: boolean
 	/** the first sleuf's own settings, which the bar changes while it is selected */
 	line: LineSettings | null
+	/** the ruler lines' colours, in order: a step waits for it to change */
+	rulerColors: string
+	/** the first text bubble */
+	bubble: BubbleInfo | null
+	/** text is being typed (in a bubble or anywhere) */
+	editingText: boolean
+	/** the first Gevelinvoer placed from the library */
+	symbol: SymbolInfo | null
 }
+
+/** the In Zicht library's facade entry: the symbol the tour turns */
+export const SYMBOL_ITEM_ID = 'inzicht-gevelinvoer'
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const str = (v: unknown) => (typeof v === 'string' ? v : null)
@@ -89,13 +122,15 @@ export const factsOf = (
 	const data = trench?.customData ?? {}
 	const stage = appState.pdfImport?.stage
 	const custom = appState.activeTool.type === 'custom' ? appState.activeTool.customType : null
+	const bubbleEl = elements.find((el) => live(el) && el.type === 'textbubble' && !!el.anchor) ?? null
+	const symbolParts = elements.filter((el) => live(el) && el.customData?.libraryItemId === SYMBOL_ITEM_ID)
 	return {
 		importing: !!appState.pdfImport && stage !== 'error',
 		importFailed: stage === 'error',
 		page,
 		pageSelected,
 		calibrated: !!page?.cmPerPx,
-		tool: custom === 'ruler' || custom === 'vrijtrace' ? custom : 'other',
+		tool: custom === 'ruler' || custom === 'vrijtrace' || custom === 'textbubble' ? custom : 'other',
 		trenches: elements.filter((el) => live(el) && el.type === 'line' && el.customData?.tool === 'trench').length,
 		trees: elements.filter((el) => live(el) && el.type === 'ellipse'
 			&& typeof el.customData?.treeRing === 'object' && el.customData.treeRing !== null).length,
@@ -109,6 +144,26 @@ export const factsOf = (
 				redSide: str(data.redSide),
 				workWidth: num(data.workWidthM),
 				workSide: str(data.workSide),
+			}
+			: null,
+		rulerColors: elements
+			.filter((el) => live(el) && el.type === 'line' && el.customData?.tool === 'ruler')
+			.map((el) => el.strokeColor ?? '')
+			.join(','),
+		bubble: bubbleEl
+			? {
+				id: bubbleEl.id,
+				anchor: `${Math.round(bubbleEl.anchor!.x)},${Math.round(bubbleEl.anchor!.y)}`,
+				hasText: elements.some((el) => live(el) && el.type === 'text'
+					&& el.containerId === bubbleEl.id && !!el.text?.trim()),
+			}
+			: null,
+		editingText: !!appState.editingTextElement,
+		symbol: symbolParts.length
+			? {
+				ids: symbolParts.map((el) => el.id),
+				groupId: symbolParts[0].groupIds?.[0] ?? null,
+				angle: symbolParts[0].angle ?? 0,
 			}
 			: null,
 	}

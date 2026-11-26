@@ -35,6 +35,10 @@ describe('factsOf', () => {
 			zonesActive: false,
 			libraryOpen: false,
 			line: null,
+			rulerColors: '',
+			bubble: null,
+			editingText: false,
+			symbol: null,
 		})
 	})
 
@@ -71,7 +75,8 @@ describe('factsOf', () => {
 	it('names the ruler and Vrij Tracé tools', () => {
 		expect(factsOf([], state({ activeTool: { type: 'custom', customType: 'ruler' } })).tool).toBe('ruler')
 		expect(factsOf([], state({ activeTool: { type: 'custom', customType: 'vrijtrace' } })).tool).toBe('vrijtrace')
-		expect(factsOf([], state({ activeTool: { type: 'custom', customType: 'textbubble' } })).tool).toBe('other')
+		expect(factsOf([], state({ activeTool: { type: 'custom', customType: 'textbubble' } })).tool).toBe('textbubble')
+		expect(factsOf([], state({ activeTool: { type: 'custom', customType: 'magnifier' } })).tool).toBe('other')
 	})
 
 	it('counts sleuven and trees, and sees the zones activated', () => {
@@ -91,6 +96,40 @@ describe('factsOf', () => {
 	it('sees the library tab open', () => {
 		expect(factsOf([], state({ openSidebar: { name: 'default', tab: 'library' } })).libraryOpen).toBe(true)
 		expect(factsOf([], state({ openSidebar: { name: 'default', tab: 'vrijtrace' } })).libraryOpen).toBe(false)
+	})
+})
+
+describe('notes and symbols', () => {
+	it('lists the ruler lines\' colours, so a new colour shows as a change', () => {
+		const els = [
+			{ id: 'r1', type: 'line', strokeColor: '#1e1e1e', customData: { tool: 'ruler' } },
+			{ id: 'r2', type: 'line', strokeColor: '#e03131', customData: { tool: 'ruler' } },
+			{ id: 'r3', type: 'line', strokeColor: '#2f9e44', customData: { tool: 'ruler' }, isDeleted: true },
+			{ id: 's1', type: 'line', strokeColor: '#1971c2', customData: { tool: 'trench' } },
+		]
+		expect(factsOf(els, state()).rulerColors).toBe('#1e1e1e,#e03131')
+	})
+
+	it('reads the first text bubble: its anchor and whether it holds text', () => {
+		const bubble = { id: 'b1', type: 'textbubble', anchor: { x: 10.4, y: 20.6 } }
+		expect(factsOf([bubble], state()).bubble).toEqual({ id: 'b1', anchor: '10,21', hasText: false })
+		const blank = { id: 't0', type: 'text', containerId: 'b1', text: '  ' }
+		expect(factsOf([bubble, blank], state()).bubble?.hasText).toBe(false)
+		const text = { id: 't1', type: 'text', containerId: 'b1', text: 'Boom sparen' }
+		expect(factsOf([bubble, text], state()).bubble?.hasText).toBe(true)
+		expect(factsOf([{ ...bubble, isDeleted: true }], state()).bubble).toBeNull()
+	})
+
+	it('sees text being typed', () => {
+		expect(factsOf([], state({ editingTextElement: { id: 't1' } })).editingText).toBe(true)
+	})
+
+	it('finds a placed Gevelinvoer and how far it is turned', () => {
+		const part = (id: string, angle: number) => ({ id, type: 'line', angle, groupIds: ['g1'], customData: { libraryItemId: 'inzicht-gevelinvoer' } })
+		expect(factsOf([part('a', 0), part('b', 0)], state()).symbol).toEqual({ ids: ['a', 'b'], groupId: 'g1', angle: 0 })
+		expect(factsOf([part('a', 1.5708), part('b', 1.5708)], state()).symbol?.angle).toBeCloseTo(1.5708, 4)
+		const tree = { id: 't', type: 'ellipse', angle: 1, customData: { libraryItemId: 'inzicht-boom-c1-zonder' } }
+		expect(factsOf([tree], state()).symbol).toBeNull()
 	})
 })
 

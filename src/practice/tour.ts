@@ -12,7 +12,7 @@ import type { Facts } from './facts'
 import { SAMPLE, sampleCmPerPx } from './samplePlan'
 import { STR } from './strings'
 
-export type Chapter = 1 | 2 | 3
+export type Chapter = 1 | 2 | 3 | 4
 
 export type TourContext = {
 	placeSample: () => Promise<void>
@@ -28,6 +28,16 @@ export type TourContext = {
 	selectTrench: () => void
 	/** select the first tree: its card shows in the sidebar */
 	selectTree: () => void
+	/** select the first ruler line, so its Stroke colours show in the panel */
+	selectRuler: () => void
+	/** close the sidebar, so the toolbar has room for the text bubble */
+	closeSidebar: () => void
+	/** select the first text bubble: its tail's dot shows */
+	selectBubble: () => void
+	/** open the library tab of the sidebar */
+	openLibrary: () => void
+	/** select the placed Gevelinvoer: its turn handle shows */
+	selectSymbol: () => void
 }
 
 /** what a step's own buttons may do with the tour */
@@ -110,6 +120,11 @@ const widthField = (testId: string) => document.querySelector(`[data-testid="${t
 const lineChanged = (f: Facts, entry: Facts, keys: (keyof NonNullable<Facts['line']>)[]) =>
 	!!f.line && !!entry.line && keys.some((k) => f.line![k] !== entry.line![k])
 const sidebarOpen = () => !!document.querySelector('.default-sidebar')
+/** the colours above Stroke in the shape panel (the first row of its actions) */
+const strokePicker = () => document.querySelector('.selected-shape-actions > div:first-child .color-picker-container')
+	?? document.querySelector('.selected-shape-actions > div:first-child')
+/** the text bubble tool, in the toolbar or (little room) under its More button */
+const bubbleTool = () => toolButton('toolbar-text-bubble')() ?? document.querySelector('[data-testid="toolbar-more"]')
 
 const button = (label: string, note: string, onClick: () => void, primary = false) => {
 	const b = document.createElement('button')
@@ -224,6 +239,21 @@ const STEPS: Step[] = [
 			}, true))
 			popover.description.appendChild(box)
 		},
+	},
+	{
+		id: 'colour',
+		ch: 2,
+		target: () => strokePicker() ?? document.querySelector('[data-practice-ghost="page"]'),
+		// the custom colour opens a picker beside the panel
+		free: true,
+		side: 'right',
+		align: 'start',
+		title: STR.steps.colour.title,
+		text: () => (strokePicker() ? STR.steps.colour.text : STR.steps.colour.selectFirst),
+		textKey: () => String(!!strokePicker()),
+		doIt: STR.steps.colour.doIt,
+		advance: (f, entry) => (f.rulerColors && entry.rulerColors && f.rulerColors !== entry.rulerColors ? 'next' : null),
+		onEnter: (ctx) => ctx.selectRuler(),
 	},
 	{
 		id: 'vt',
@@ -389,6 +419,69 @@ const STEPS: Step[] = [
 		title: STR.steps.overview.title,
 		text: () => STR.steps.overview.text,
 		onEnter: (ctx) => ctx.showOverview(),
+	},
+	{
+		id: 'bubbleTool',
+		ch: 4,
+		target: bubbleTool,
+		// under the More button the tool sits in a menu beside the highlight
+		free: true,
+		side: 'bottom',
+		title: STR.steps.bubbleTool.title,
+		text: () => STR.steps.bubbleTool.text,
+		doIt: STR.steps.bubbleTool.doIt,
+		advance: (f) => (f.tool === 'textbubble' || f.bubble ? 'next' : null),
+		onEnter: (ctx) => ctx.closeSidebar(),
+	},
+	{
+		id: 'bubbleWrite',
+		ch: 4,
+		target: q('[data-practice-ghost="page"]'),
+		// the bubble opens beside the spot, maybe outside the highlight; click anywhere to finish
+		free: true,
+		side: 'left',
+		title: STR.steps.bubbleWrite.title,
+		// one text, no textKey: showing the step again would take the focus from the text being typed
+		text: () => STR.steps.bubbleWrite.text,
+		doIt: STR.steps.bubbleWrite.doIt,
+		advance: (f) => (f.bubble?.hasText && !f.editingText ? 'next' : null),
+	},
+	{
+		id: 'bubbleTail',
+		ch: 4,
+		target: q('[data-practice-ghost="anchor"]:not([hidden])'),
+		free: true,
+		side: 'bottom',
+		title: STR.steps.bubbleTail.title,
+		text: () => STR.steps.bubbleTail.text,
+		doIt: STR.steps.bubbleTail.doIt,
+		advance: (f, entry) => (f.bubble && entry.bubble && f.bubble.anchor !== entry.bubble.anchor ? 'next' : null),
+		onEnter: (ctx) => ctx.selectBubble(),
+	},
+	{
+		id: 'symbol',
+		ch: 4,
+		target: () => document.querySelector('[data-item-id="inzicht-gevelinvoer"]')
+			?? document.querySelector('[data-testid="sidebar-tab-library"]'),
+		free: true,
+		side: 'left',
+		title: STR.steps.symbol.title,
+		text: () => STR.steps.symbol.text,
+		doIt: STR.steps.symbol.doIt,
+		advance: (f) => (f.symbol ? 'next' : null),
+		onEnter: (ctx) => ctx.openLibrary(),
+	},
+	{
+		id: 'turn',
+		ch: 4,
+		target: q('[data-practice-ghost="symbol"]:not([hidden])'),
+		free: true,
+		side: 'right',
+		title: STR.steps.turn.title,
+		text: () => STR.steps.turn.text,
+		doIt: STR.steps.turn.doIt,
+		advance: (f, entry) => (f.symbol && entry.symbol && Math.abs(f.symbol.angle - entry.symbol.angle) > 0.01 ? 'next' : null),
+		onEnter: (ctx) => ctx.selectSymbol(),
 	},
 	{
 		id: 'final',

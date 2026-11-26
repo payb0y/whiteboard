@@ -17,7 +17,7 @@ export const STR = {
 		title: 'Guided tour',
 		intro: 'Practise here without anything ending up in your project. Choose what you want to learn.',
 		all: 'Everything',
-		allNote: 'about 3 minutes',
+		allNote: 'about 4 minutes',
 		free: 'Try it yourself',
 		freeNote: 'without the tour',
 	},
@@ -25,14 +25,16 @@ export const STR = {
 		1: 'Import a PDF',
 		2: 'Calibrate the ruler',
 		3: 'Vrij Tracé',
-	} as Record<1 | 2 | 3, string>,
+		4: 'Notes and symbols',
+	} as Record<1 | 2 | 3 | 4, string>,
 	welcome: {
 		title: 'New to the whiteboard?',
-		intro: 'In three minutes we show you how to:',
+		intro: 'In four minutes we show you how to:',
 		items: [
 			'import a PDF drawing,',
 			'set its scale with the ruler,',
-			'check trenches and trees with Vrij Tracé.',
+			'check trenches and trees with Vrij Tracé,',
+			'add notes and turn symbols.',
 		],
 		start: 'Start the tour',
 		later: 'Later',
@@ -81,6 +83,12 @@ export const STR = {
 			own: 'The ruler now measures in metres on every page of this PDF, and trees from the library are placed at their real size.',
 			wrong: (m: string) => `At this scale the scale bar measures ${m} m, but it is 10 m. Draw the line again exactly from 0 to 10 m, and check the unit: 10 m, not 10 cm.`,
 			redo: 'Measure again',
+		},
+		colour: {
+			title: 'Give the line a colour',
+			text: 'Your ruler line is selected. Pick a colour under <b>Stroke</b>. A colour helps tell measurements apart, for example red for the scale and blue for a cable route.',
+			selectFirst: 'Click your ruler line to select it, then pick a colour under <b>Stroke</b>.',
+			doIt: 'Pick a colour',
 		},
 		vt: {
 			title: 'Trenches and trees',
@@ -154,6 +162,31 @@ export const STR = {
 		overview: {
 			title: 'Everything in one overview',
 			text: 'Here you find the trenches with their length, the trees that pass or conflict, and the other elements. The numbers match the labels on the drawing.',
+		},
+		bubbleTool: {
+			title: 'Notes on the drawing',
+			text: 'A <b>text bubble</b> is a note with a tail that points at something on the drawing: a tree to keep, a kerb to avoid, a question for the client. It moves along with the PDF page.',
+			doIt: 'Click Text Bubble',
+		},
+		bubbleWrite: {
+			title: 'Point and write',
+			text: 'Click the spot your note is about, for example a tree. The bubble opens beside it: type your note, then click an empty spot to finish. Bubble still empty? Double-click it to type.',
+			doIt: 'Click a spot, then type',
+		},
+		bubbleTail: {
+			title: 'Move the tail',
+			text: 'With the bubble selected, the round dot at the tip of the tail sets what it points at. Drag the dot to another spot, for example another tree.',
+			doIt: 'Drag the dot',
+		},
+		symbol: {
+			title: 'Place a facade entry',
+			text: 'In the <b>Library</b>, group <b>Gevelinvoer</b>: drag the symbol to the wall of a building where the connection goes in, for example the <b>Nieuwbouw</b> facing Plantsoenlaan.',
+			doIt: 'Drag Gevelinvoer onto the drawing',
+		},
+		turn: {
+			title: 'Turn it',
+			text: 'Drag the <b>round handle</b> just outside the selection to turn the symbol, until its line lies along the wall and the triangle points at it. Hold <b>Shift</b> to turn in steps of 15°. Text, bubbles and every other element turn the same way.',
+			doIt: 'Drag the round handle',
 		},
 		final: {
 			title: 'Close the practice board',

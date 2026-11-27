@@ -11,6 +11,7 @@ import { SCALE_TOLERANCE, barLengthM, scaleDeviation } from './facts'
 import type { Facts } from './facts'
 import { SAMPLE, sampleCmPerPx } from './samplePlan'
 import { STR } from './strings'
+import { backIndex, holdsForReview, moveOn, nextIndex } from './stepFlow'
 
 export type Chapter = 1 | 2 | 3 | 4
 
@@ -70,6 +71,8 @@ type Step = {
 	onEnter?: (ctx: TourContext) => void
 	/** the overlay lets clicks and drags through (drop a tree on the drawing, move it) */
 	free?: boolean
+	/** it only shows while something happens (a conversion, a dialog): Back and Next skip it */
+	transient?: true
 }
 
 const q = (selector: string) => () => document.querySelector(selector)
@@ -160,6 +163,7 @@ const STEPS: Step[] = [
 	{
 		id: 'converting',
 		ch: 1,
+		transient: true,
 		target: q('.PdfImportPlaceholder'),
 		side: 'right',
 		title: STR.steps.converting.title,
@@ -201,6 +205,7 @@ const STEPS: Step[] = [
 	{
 		id: 'calibrate',
 		ch: 2,
+		transient: true,
 		target: q('[data-testid="ruler-calibration"]'),
 		side: 'right',
 		title: STR.steps.calibrate.title,
@@ -495,6 +500,12 @@ const STEPS: Step[] = [
 ]
 
 const FREE_CLASS = 'practice-tour--free'
+/**
+ * The mouse let go (a drag from the library ends with dragend or drop, not
+ * pointerup). Not blur: caught on the way down it fires for every element
+ * losing the focus, and the board moves the focus on pointerdown.
+ */
+const RELEASE_EVENTS = ['pointerup', 'pointercancel', 'dragend', 'drop']
 
 const chapterLabel = (ch: Chapter | 0) => (ch ? STR.chapters[ch] : STR.steps.final.chapter)
 
@@ -508,6 +519,29 @@ export class PracticeTour {
 	/** the facts as the current step began */
 	private entry: Facts
 	private keeper: MutationObserver | null = null
+	/** the furthest step the user has reached, and whether they have gone back since */
+	private furthest = 0
+	private wentBack = false
+	/** the current step was done already when the user came back to it: it waits for Next */
+	private review = false
+	/** the mouse is down: a turn or a drag counts once it is let go */
+	private pressed = false
+	private readonly onPress = () => { this.pressed = true }
+	private readonly onRelease = () => {
+		if (!this.pressed) {
+			return
+		}
+		this.pressed = false
+		// the board's last change lands with the release: look again just after it
+		setTimeout(() => this.update(this.facts), 60)
+	}
+
+	/** the window lost the focus (another app): a release may never come */
+	private readonly onWindowBlur = (event: FocusEvent) => {
+		if (event.target === window) {
+			this.onRelease()
+		}
+	}
 
 	constructor(public readonly ctx: TourContext, initial: Facts) {
 		this.facts = initial
@@ -522,8 +556,6 @@ export class PracticeTour {
 		this.destroy()
 		this.steps = STEPS.filter((s) => s.ch === 0 || chapters.includes(s.ch as Chapter))
 		const steps: DriveStep[] = this.steps.map((s, i) => {
-			const prev = this.steps[i - 1]
-			const isAction = !!s.advance
 			const step: DriveStep = {
 				popover: {
 					// driver.js hides an empty title or text; fill() writes the real ones
@@ -531,8 +563,8 @@ export class PracticeTour {
 					description: ' ',
 					side: s.side,
 					align: s.align,
-					// an empty list means all buttons; 'close' alone shows none (allowClose is off)
-					showButtons: isAction ? ['close'] : prev && !prev.advance ? ['next', 'previous'] : ['next'],
+					// Back on every step but the first; fill() hides Next on a step the user has to do
+					showButtons: i === 0 ? ['next'] : ['next', 'previous'],
 				},
 			}
 			// driver.js 1.3.1 takes an element, not a function: look it up when the step is shown
@@ -558,11 +590,12 @@ export class PracticeTour {
 			// the practice board's Close is the way out, Done ends it
 			allowClose: false,
 			onPopoverRender: (popover, { state }) => this.fill(popover, state.activeIndex ?? 0),
+			onPrevClick: () => this.back(),
 			// Next goes the same way as a done step: prepare, then wait for the target
 			onNextClick: (_el, _step, { state }) => {
-				const next = this.steps[(state.activeIndex ?? 0) + 1]
-				if (next) {
-					this.goTo(next.id)
+				const next = nextIndex(this.steps, state.activeIndex ?? 0)
+				if (next !== null) {
+					this.goTo(this.steps[next].id)
 				} else {
 					this.destroy()
 				}
@@ -580,8 +613,41 @@ export class PracticeTour {
 				this.keepMarked(el ?? null)
 			},
 		})
-		this.entry = this.facts
+		this.furthest = 0
+		this.wentBack = false
+		this.enter(0)
+		window.addEventListener('pointerdown', this.onPress, true)
+		for (const type of RELEASE_EVENTS) {
+			window.addEventListener(type, this.onRelease, true)
+		}
+		window.addEventListener('blur', this.onWindowBlur)
 		this.drv.drive()
+	}
+
+	/** a step begins: remember the facts as they are, and whether it is a step revisited */
+	private enter(index: number) {
+		const s = this.steps[index]
+		this.entry = this.facts
+		this.review = !!s?.advance && holdsForReview({
+			index,
+			furthest: this.furthest,
+			wentBack: this.wentBack,
+			doneOnEntry: () => s.advance!(this.facts, this.facts),
+		})
+		if (index > this.furthest) {
+			this.furthest = index
+			this.wentBack = false
+		}
+	}
+
+	/** Back: the step before, to do it again */
+	private back() {
+		const index = backIndex(this.steps, this.drv?.getActiveIndex() ?? 0)
+		if (index === null) {
+			return
+		}
+		this.wentBack = true
+		this.goTo(this.steps[index].id)
 	}
 
 	/** fills a step's popover from the current facts (only the tour's own fixed text goes in as HTML) */
@@ -592,9 +658,14 @@ export class PracticeTour {
 		}
 		this.shownKey = s.textKey?.(this.facts) ?? ''
 		popover.title.innerHTML = `<span class="practice-tour__chapter">${chapterLabel(s.ch)}</span>${s.title}`
+		const doIt = this.review ? STR.buttons.review : s.doIt
 		popover.description.innerHTML = s.text(this.facts)
-			+ (s.doIt ? `<span class="practice-tour__do">${s.doIt}</span>` : '')
+			+ (doIt ? `<span class="practice-tour__do">${doIt}</span>` : '')
 		popover.footer.style.display = 'flex'
+		// a step the user has to do moves on by itself; Next only on one done already
+		if (s.advance && !this.review) {
+			popover.nextButton.style.display = 'none'
+		}
 		document.documentElement.classList.toggle(FREE_CLASS, !!s.free)
 		if (s.advance) {
 			// driver.js focuses the first button in the popover, else the highlighted
@@ -637,7 +708,7 @@ export class PracticeTour {
 		}
 		const index = this.drv.getActiveIndex() ?? 0
 		const s = this.steps[index]
-		const next = s?.advance?.(facts, this.entry)
+		const next = moveOn({ done: s?.advance?.(facts, this.entry) ?? null, pressed: this.pressed, review: this.review })
 		if (next) {
 			this.goTo(next === 'next' ? this.steps[index + 1]?.id : next)
 		} else if (s?.textKey && s.textKey(facts) !== this.shownKey) {
@@ -662,7 +733,7 @@ export class PracticeTour {
 			}
 			if (this.steps[index].target() || Date.now() - started > 2500) {
 				this.moving = false
-				this.entry = this.facts
+				this.enter(index)
 				this.drv.moveTo(index)
 				return
 			}
@@ -682,6 +753,12 @@ export class PracticeTour {
 		const d = this.drv
 		this.drv = null
 		this.keepMarked(null)
+		window.removeEventListener('pointerdown', this.onPress, true)
+		for (const type of RELEASE_EVENTS) {
+			window.removeEventListener(type, this.onRelease, true)
+		}
+		window.removeEventListener('blur', this.onWindowBlur)
+		this.pressed = false
 		d?.destroy()
 		document.documentElement.classList.remove(FREE_CLASS)
 		document.querySelector(`.${AREA_CLASS}`)?.remove()

@@ -42,7 +42,7 @@ export const STR = {
 	},
 	menu: 'Guided tour',
 	loadFailed: 'The sample drawing could not be loaded.',
-	buttons: { next: 'Next', prev: 'Back', done: 'Done', progress: '{{current}} of {{total}}' },
+	buttons: { next: 'Next', prev: 'Back', done: 'Done', progress: '{{current}} of {{total}}', review: 'Done already: do it again, or click Next' },
 	steps: {
 		pdf: {
 			title: 'Start with a drawing',

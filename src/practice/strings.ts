@@ -22,7 +22,7 @@ export const STR = {
 		freeNote: 'without the tour',
 	},
 	chapters: {
-		1: 'Import a PDF',
+		1: 'The drawing',
 		2: 'Calibrate the ruler',
 		3: 'Vrij Tracé',
 		4: 'Notes and symbols',
@@ -31,7 +31,7 @@ export const STR = {
 		title: 'New to the whiteboard?',
 		intro: 'In four minutes we show you how to:',
 		items: [
-			'import a PDF drawing,',
+			'start with a PDF drawing,',
 			'set its scale with the ruler,',
 			'check trenches and trees with Vrij Tracé,',
 			'add notes and turn symbols.',
@@ -46,15 +46,9 @@ export const STR = {
 	steps: {
 		pdf: {
 			title: 'Start with a drawing',
-			text: '<b>Import PDF</b> puts a drawing on the board, up to 30 MB. Practise with your own PDF, or use the sample drawing.',
-			own: 'Choose your own PDF',
-			ownNote: 'You see the real import. Large drawings take a while.',
+			text: 'On your own boards, <b>Import PDF</b> in the toolbar puts a drawing on the board, up to 30 MB. Here you practise on a sample drawing.',
 			sample: 'Use the sample drawing',
 			sampleNote: 'On the board straight away.',
-		},
-		converting: {
-			title: 'The PDF is being converted',
-			text: 'Each page is converted on the server and then placed on the board. A large drawing can take a few minutes. You can also cancel the import.',
 		},
 		page: {
 			title: 'Your drawing is on the board',
@@ -69,7 +63,6 @@ export const STR = {
 		measure: {
 			title: 'Measure a known length',
 			sample: 'Draw a line along the scale bar at the bottom of the drawing, from 0 to 10 m.',
-			own: 'Draw a line along a length you are sure of, such as the scale bar or a dimension line.',
 			doIt: 'Drag from start to end',
 		},
 		calibrate: {
@@ -80,7 +73,6 @@ export const STR = {
 		scale: {
 			title: 'Scale set',
 			good: 'That is right: at this scale the scale bar is 10 m. The ruler now measures in metres, and trees from the library are placed at their real size.',
-			own: 'The ruler now measures in metres on every page of this PDF, and trees from the library are placed at their real size.',
 			wrong: (m: string) => `At this scale the scale bar measures ${m} m, but it is 10 m. Draw the line again exactly from 0 to 10 m, and check the unit: 10 m, not 10 cm.`,
 			redo: 'Measure again',
 		},

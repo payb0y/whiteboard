@@ -17,7 +17,7 @@ export type Chapter = 1 | 2 | 3 | 4
 
 export type TourContext = {
 	placeSample: () => Promise<void>
-	/** start again from an empty board: stop an import, remove the drawing and everything on it */
+	/** start again from an empty board: remove the drawing and everything on it */
 	clearBoard: () => void
 	/** forget the scale and the ruler lines, and pick the ruler again */
 	redoCalibration: () => void
@@ -54,6 +54,8 @@ type Step = {
 	/** 0: the closing step, in every tour */
 	ch: Chapter | 0
 	target: () => Element | null
+	/** no target: the popover sits in the middle, without waiting for one to appear */
+	centred?: true
 	title: string
 	text: (f: Facts) => string
 	/** shown under the text of a step the user has to do */
@@ -144,36 +146,20 @@ const STEPS: Step[] = [
 	{
 		id: 'pdf',
 		ch: 1,
-		target: q('[data-testid="toolbar-pdf-import"]'),
-		side: 'bottom',
-		align: 'start',
+		// the practice board has no Import PDF: practice runs on the sample drawing
+		target: () => null,
+		centred: true,
 		title: STR.steps.pdf.title,
 		text: () => STR.steps.pdf.text,
-		advance: (f) => (f.page && !f.importing ? 'page' : f.importing ? 'converting' : null),
-		// back here (Back, or a cancelled import): an empty board, so choosing again does not add a second drawing
+		advance: (f) => (f.page ? 'page' : null),
+		// back here: an empty board, so placing the sample again does not add a second one
 		onEnter: (ctx) => ctx.clearBoard(),
 		render: (popover, _f, tour) => {
 			const box = document.createElement('div')
 			box.className = 'practice-tour__choices'
-			box.append(
-				button(STR.steps.pdf.own, STR.steps.pdf.ownNote, () => {
-					(document.querySelector('[data-testid="toolbar-pdf-import"]') as HTMLElement | null)?.click()
-				}, true),
-				button(STR.steps.pdf.sample, STR.steps.pdf.sampleNote, () => { tour.ctx.placeSample() }),
-			)
+			box.append(button(STR.steps.pdf.sample, STR.steps.pdf.sampleNote, () => { tour.ctx.placeSample() }, true))
 			popover.description.appendChild(box)
 		},
-	},
-	{
-		id: 'converting',
-		ch: 1,
-		transient: true,
-		target: q('.PdfImportPlaceholder'),
-		side: 'right',
-		title: STR.steps.converting.title,
-		text: () => STR.steps.converting.text,
-		// cancelled: back to the start of the chapter
-		advance: (f) => (f.page && !f.importing ? 'next' : !f.importing && !f.importFailed && !f.page ? 'pdf' : null),
 	},
 	{
 		id: 'page',
@@ -202,7 +188,7 @@ const STEPS: Step[] = [
 		side: 'top',
 		align: 'start',
 		title: STR.steps.measure.title,
-		text: (f) => (f.page?.isSample ? STR.steps.measure.sample : STR.steps.measure.own),
+		text: () => STR.steps.measure.sample,
 		doIt: STR.steps.measure.doIt,
 		advance: (f) => (f.calibrated ? 'scale' : dialogOpen() ? 'next' : null),
 	},
@@ -225,12 +211,10 @@ const STEPS: Step[] = [
 		side: 'right',
 		title: STR.steps.scale.title,
 		text: (f) => {
-			if (!f.page?.isSample) {
-				return STR.steps.scale.own
-			}
-			const off = scaleDeviation(f.page.cmPerPx, sampleCmPerPx())
+			const cmPerPx = f.page?.cmPerPx ?? null
+			const off = scaleDeviation(cmPerPx, sampleCmPerPx())
 			return off !== null && off > SCALE_TOLERANCE
-				? STR.steps.scale.wrong(barLengthM(f.page.cmPerPx!, sampleCmPerPx(), SAMPLE.scaleBar.metres).toFixed(1))
+				? STR.steps.scale.wrong(barLengthM(cmPerPx!, sampleCmPerPx(), SAMPLE.scaleBar.metres).toFixed(1))
 				: STR.steps.scale.good
 		},
 		render: (popover, f, tour) => {
@@ -735,7 +719,7 @@ export class PracticeTour {
 				this.moving = false
 				return
 			}
-			if (this.steps[index].target() || Date.now() - started > 2500) {
+			if (this.steps[index].centred || this.steps[index].target() || Date.now() - started > 2500) {
 				this.moving = false
 				this.enter(index)
 				this.drv.moveTo(index)

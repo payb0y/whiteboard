@@ -24,7 +24,6 @@ type SceneElement = {
 }
 
 type BoardState = {
-	pdfImport?: { stage?: string } | null
 	selectedElementIds: Readonly<Record<string, true>>
 	activeTool: { type: string, customType?: string | null }
 	openSidebar?: { name: string, tab?: string } | null
@@ -62,9 +61,6 @@ export type SymbolInfo = {
 }
 
 export type Facts = {
-	/** a PDF is being uploaded, converted or placed (not failed) */
-	importing: boolean
-	importFailed: boolean
 	page: PageInfo | null
 	/** the page, or something on it, is selected: Liniaal and Vrij Tracé can be used */
 	pageSelected: boolean
@@ -120,13 +116,10 @@ export const factsOf = (
 		live(el) && selected[el.id] && (el.id === page.id || el.customData?.pdfParentId === page.id))
 	const trench = elements.find((el) => live(el) && el.type === 'line' && el.customData?.tool === 'trench')
 	const data = trench?.customData ?? {}
-	const stage = appState.pdfImport?.stage
 	const custom = appState.activeTool.type === 'custom' ? appState.activeTool.customType : null
 	const bubbleEl = elements.find((el) => live(el) && el.type === 'textbubble' && !!el.anchor) ?? null
 	const symbolParts = elements.filter((el) => live(el) && el.customData?.libraryItemId === SYMBOL_ITEM_ID)
 	return {
-		importing: !!appState.pdfImport && stage !== 'error',
-		importFailed: stage === 'error',
 		page,
 		pageSelected,
 		calibrated: !!page?.cmPerPx,

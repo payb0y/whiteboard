@@ -65,6 +65,8 @@ export const placeSamplePlan = async (api: ExcalidrawImperativeAPI, calibrated =
 			pdfDocId: `practice-${Date.now()}`,
 			pageIndex: 1,
 			practiceSample: true,
+			// selectable, but a stray drag cannot move, resize or turn it
+			pinned: true,
 			...(calibrated ? { pdfCmPerPx: sampleCmPerPx(width) } : {}),
 		},
 	} as never])

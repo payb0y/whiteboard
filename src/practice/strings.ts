@@ -48,7 +48,7 @@ export const STR = {
 			title: 'Start with a drawing',
 			text: '<b>Import PDF</b> puts a drawing on the board, up to 30 MB. Practise with your own PDF, or use the sample drawing.',
 			own: 'Choose your own PDF',
-			ownNote: 'You see the real import. Large drawings take a while.',
+			ownNote: 'You see the real import; only its first page is placed. Large drawings take a while.',
 			sample: 'Use the sample drawing',
 			sampleNote: 'On the board straight away.',
 		},

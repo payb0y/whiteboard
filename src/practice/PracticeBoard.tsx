@@ -383,6 +383,8 @@ export default function PracticeBoard() {
 					maxPdfFileSizeMB={MAX_PDF_IMPORT_MB}
 					vrijTraceEnabled={vrijTraceEnabled}
 					personalLibrary={false}
+					// one page is enough to practise on, and keeps the tour simple
+					pdfMaxPages={1}
 					vrijTraceUser={vrijTraceUser}
 					// light and English for now, whatever the user's theme and language: the tour's text is English
 					theme="light"

@@ -10,6 +10,7 @@ import { barLengthM, factsOf, scaleDeviation } from './facts'
 const state = (over: Record<string, unknown> = {}) => ({
 	selectedElementIds: {},
 	activeTool: { type: 'selection' },
+	pdfImport: null,
 	openSidebar: null,
 	...over,
 }) as Parameters<typeof factsOf>[1]
@@ -23,6 +24,8 @@ const page = (customData: Record<string, unknown> = {}) => ({
 describe('factsOf', () => {
 	it('knows nothing on an empty board', () => {
 		expect(factsOf([], state())).toEqual({
+			importing: false,
+			importFailed: false,
 			page: null,
 			pageSelected: false,
 			calibrated: false,
@@ -47,6 +50,11 @@ describe('factsOf', () => {
 		expect(factsOf([bare], state()).line).toEqual({ width: 1, reference: 'midden', redSide: null, workWidth: null, workSide: null })
 	})
 
+	it('sees an import in progress, and a failed one apart from it', () => {
+		expect(factsOf([], state({ pdfImport: { stage: 'convert' } })).importing).toBe(true)
+		const failed = factsOf([], state({ pdfImport: { stage: 'error' } }))
+		expect([failed.importing, failed.importFailed]).toEqual([false, true])
+	})
 
 	it('finds the PDF page, its scale and whether it is the sample', () => {
 		const f = factsOf([page({ pdfCmPerPx: 6, practiceSample: true })], state())

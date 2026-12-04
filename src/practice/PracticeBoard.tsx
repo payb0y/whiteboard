@@ -159,6 +159,8 @@ export default function PracticeBoard() {
 			if (!api) {
 				return
 			}
+			// an import still uploading or converting would add its pages later
+			document.querySelector<HTMLButtonElement>('.PdfImportPlaceholder__cancel')?.click()
 			api.setActiveTool({ type: 'selection' })
 			api.updateScene({
 				elements: api.getSceneElementsIncludingDeleted().map((el) => (el.isDeleted ? el : newElementWith(el, { isDeleted: true }))),
@@ -298,9 +300,32 @@ export default function PracticeBoard() {
 		}
 	}, [])
 
+	/**
+	 * Every PDF page on the practice board stays where it landed: still
+	 * selectable for the ruler and Vrij Tracé, but a stray drag cannot move,
+	 * resize or turn it (that would throw the tour off). Pages of the user's
+	 * own PDF are pinned once the import is over: while it runs it still sizes
+	 * the pages it placed, and a copy made in between would lose that size.
+	 */
+	const pinPages = useCallback((elements: ReturnType<ExcalidrawImperativeAPI['getSceneElementsIncludingDeleted']>, importing: boolean) => {
+		const loose = elements.filter((el) => !el.isDeleted && el.type === 'image' && el.customData?.isPdf && !el.customData?.pinned)
+		if (!api || importing || loose.length === 0) {
+			return
+		}
+		const ids = new Set(loose.map((el) => el.id))
+		// not from inside onChange itself
+		queueMicrotask(() => api.updateScene({
+			elements: api.getSceneElementsIncludingDeleted().map((el) => (ids.has(el.id) && !el.customData?.pinned
+				? newElementWith(el, { customData: { ...el.customData, pinned: true } })
+				: el)),
+			captureUpdate: CaptureUpdateAction.NEVER,
+		}))
+	}, [api])
+
 	const onChange = useCallback((elements, appState) => {
 		const facts = factsOf(elements, appState)
 		factsRef.current = facts
+		pinPages(elements, facts.importing)
 		const page = facts.page && elements.find((el) => el.id === facts.page!.id)
 		const zoom = appState.zoom.value
 		const box = page
@@ -333,7 +358,7 @@ export default function PracticeBoard() {
 		if (moved) {
 			tourRef.current?.refresh()
 		}
-	}, [])
+	}, [pinPages])
 
 	const chapters: Chapter[] = vrijTraceEnabled ? [1, 2, 3, 4] : [1, 2, 4]
 
@@ -358,8 +383,6 @@ export default function PracticeBoard() {
 					maxPdfFileSizeMB={MAX_PDF_IMPORT_MB}
 					vrijTraceEnabled={vrijTraceEnabled}
 					personalLibrary={false}
-					// practice with the sample drawing only: no PDF of your own
-					pdfImport={false}
 					vrijTraceUser={vrijTraceUser}
 					// light and English for now, whatever the user's theme and language: the tour's text is English
 					theme="light"

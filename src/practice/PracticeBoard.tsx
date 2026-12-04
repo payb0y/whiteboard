@@ -10,7 +10,7 @@ import { getCurrentUser } from '@nextcloud/auth'
 import { showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
-import { Excalidraw as ExcalidrawComponent, newElementWith } from '@nextcloud/excalidraw'
+import { CaptureUpdateAction, Excalidraw as ExcalidrawComponent, newElementWith } from '@nextcloud/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI, LibraryItems } from '@nextcloud/excalidraw/dist/types/excalidraw/types'
 
@@ -154,6 +154,20 @@ export default function PracticeBoard() {
 				logger.error('[Practice] sample plan', error)
 				showError(STR.loadFailed)
 			}
+		},
+		clearBoard: () => {
+			if (!api) {
+				return
+			}
+			// an import still uploading or converting would add its pages later
+			document.querySelector<HTMLButtonElement>('.PdfImportPlaceholder__cancel')?.click()
+			api.setActiveTool({ type: 'selection' })
+			api.updateScene({
+				elements: api.getSceneElementsIncludingDeleted().map((el) => (el.isDeleted ? el : newElementWith(el, { isDeleted: true }))),
+				appState: { selectedElementIds: {}, selectedGroupIds: {}, openSidebar: null },
+				// not undoable: Ctrl+Z must not bring the old drawing back under the new one
+				captureUpdate: CaptureUpdateAction.NEVER,
+			})
 		},
 		redoCalibration: () => {
 			if (!api) {

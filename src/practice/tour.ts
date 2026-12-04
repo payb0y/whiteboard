@@ -17,6 +17,8 @@ export type Chapter = 1 | 2 | 3 | 4
 
 export type TourContext = {
 	placeSample: () => Promise<void>
+	/** start again from an empty board: stop an import, remove the drawing and everything on it */
+	clearBoard: () => void
 	/** forget the scale and the ruler lines, and pick the ruler again */
 	redoCalibration: () => void
 	/** show the Vrij Tracé tab in the sidebar */
@@ -148,6 +150,8 @@ const STEPS: Step[] = [
 		title: STR.steps.pdf.title,
 		text: () => STR.steps.pdf.text,
 		advance: (f) => (f.page && !f.importing ? 'page' : f.importing ? 'converting' : null),
+		// back here (Back, or a cancelled import): an empty board, so choosing again does not add a second drawing
+		onEnter: (ctx) => ctx.clearBoard(),
 		render: (popover, _f, tour) => {
 			const box = document.createElement('div')
 			box.className = 'practice-tour__choices'

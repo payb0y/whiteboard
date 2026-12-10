@@ -17,6 +17,7 @@ import type { ExcalidrawImperativeAPI, LibraryItems } from '@nextcloud/excalidra
 import { MAX_PDF_IMPORT_MB } from '../constants/pdf'
 import { libraryItemsFromFiles } from '../utils/libraryItems'
 import logger from '../utils/logger'
+import { EMBEDDED, EMBED_MESSAGE, tellParent } from './embed'
 import { factsOf } from './facts'
 import type { Facts } from './facts'
 import { SAMPLE, placeSamplePlan } from './samplePlan'
@@ -116,7 +117,8 @@ const toScreen = (b: Box | null, view: View, pad = 0, padTop = pad): Box | null 
 export default function PracticeBoard() {
 	const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
 	const initialChoice = useMemo(() => parseChoice(new URLSearchParams(window.location.search).get('chapter')), [])
-	const [choosing, setChoosing] = useState(initialChoice === null)
+	// inside another page there is no start card: that page starts the tour
+	const [choosing, setChoosing] = useState(initialChoice === null && !EMBEDDED)
 	const pdfApiUrl = useMemo(() => loadState('whiteboard', 'pdfApiUrl', '') || undefined, [])
 	const vrijTraceEnabled = useMemo(() => loadState<boolean>('whiteboard', 'vrijTraceEnabled', false) === true, [])
 	const vrijTraceUser = useMemo(() => {
@@ -144,6 +146,7 @@ export default function PracticeBoard() {
 	}, [api])
 
 	const tourContext = useMemo(() => ({
+		ended: () => tellParent({ type: EMBED_MESSAGE.tour, running: false }),
 		placeSample: async () => {
 			if (!api) {
 				return
@@ -276,9 +279,13 @@ export default function PracticeBoard() {
 				showError(STR.loadFailed)
 				return
 			}
+		} else {
+			// chapter 1 starts from an empty board (inside another page the sample drawing is already on it)
+			tourContext.clearBoard()
 		}
 		tourRef.current?.destroy()
 		tourRef.current = new PracticeTour(tourContext, factsRef.current)
+		tellParent({ type: EMBED_MESSAGE.tour, running: true })
 		// let the scene settle before the first highlight
 		setTimeout(() => tourRef.current?.start(chapters), 300)
 	}, [api, tourContext, vrijTraceEnabled])
@@ -290,6 +297,40 @@ export default function PracticeBoard() {
 			start(initialChoice)
 		}
 	}, [api, initialChoice, start])
+
+	// inside another page: the sample drawing on the board straight away, calibrated,
+	// so drawing and measuring work without the tour; then the page may start one
+	useEffect(() => {
+		if (!EMBEDDED || !api || initialChoice || startedRef.current) {
+			return
+		}
+		startedRef.current = true
+		placeSamplePlan(api, true)
+			// nothing selected: a quiet board, without the selection's panel and hints
+			.then(() => api.updateScene({ appState: { selectedElementIds: {} } }))
+			.catch((error) => logger.error('[Practice] sample plan', error))
+			.finally(() => tellParent({ type: EMBED_MESSAGE.ready }))
+	}, [api, initialChoice])
+
+	// inside another page: that page starts and stops the tour
+	useEffect(() => {
+		if (!EMBEDDED) {
+			return
+		}
+		const onMessage = (event: MessageEvent) => {
+			if (event.origin !== window.location.origin || event.source !== window.parent) {
+				return
+			}
+			if (event.data?.type === EMBED_MESSAGE.start) {
+				start(parseChoice(String(event.data.chapter ?? 'all')) ?? 'all')
+			} else if (event.data?.type === EMBED_MESSAGE.stop) {
+				tourRef.current?.destroy()
+				tellParent({ type: EMBED_MESSAGE.tour, running: false })
+			}
+		}
+		window.addEventListener('message', onMessage)
+		return () => window.removeEventListener('message', onMessage)
+	}, [start])
 
 	// dialogs come and go without a change of the scene
 	useEffect(() => {
@@ -364,9 +405,10 @@ export default function PracticeBoard() {
 
 	return (
 		<div className="practice">
-			{/* on <body>, above the tour's overlay, so Close always works; a spacer keeps its room */}
-			<div className="practice__band-space" />
-			{createPortal(
+			{/* on <body>, above the tour's overlay, so Close always works; a spacer keeps its room.
+			    Inside another page that page has the band and the way out. */}
+			{!EMBEDDED && <div className="practice__band-space" />}
+			{!EMBEDDED && createPortal(
 				<div className="practice__band">
 					<span><b>{STR.band}</b> · {STR.bandNote}</span>
 					<button type="button" className="practice__close" data-practice-close onClick={closePractice}>

@@ -9,6 +9,7 @@ import 'driver.js/dist/driver.css'
 
 import { SCALE_TOLERANCE, barLengthM, scaleDeviation } from './facts'
 import type { Facts } from './facts'
+import { EMBEDDED } from './embed'
 import { SAMPLE, sampleCmPerPx } from './samplePlan'
 import { STR } from './strings'
 import { backIndex, holdsForReview, moveOn, nextIndex } from './stepFlow'
@@ -37,6 +38,8 @@ export type TourContext = {
 	closeSidebar: () => void
 	/** select the first text bubble: its tail's dot shows */
 	selectBubble: () => void
+	/** the tour ended: Done on its last step, or Stop on a board inside another page */
+	ended?: () => void
 	/** open the library tab of the sidebar */
 	openLibrary: () => void
 	/** select the placed Gevelinvoer: its turn handle shows */
@@ -498,8 +501,8 @@ const STEPS: Step[] = [
 		target: q('[data-practice-close]'),
 		side: 'bottom',
 		align: 'end',
-		title: STR.steps.final.title,
-		text: () => STR.steps.final.text,
+		title: EMBEDDED ? STR.steps.final.embeddedTitle : STR.steps.final.title,
+		text: () => (EMBEDDED ? STR.steps.final.embeddedText : STR.steps.final.text),
 	},
 ]
 
@@ -602,6 +605,7 @@ export class PracticeTour {
 					this.goTo(this.steps[next].id)
 				} else {
 					this.destroy()
+					this.ctx.ended?.()
 				}
 			},
 			// a jump between steps can leave the old element marked (and clickable)
@@ -680,6 +684,18 @@ export class PracticeTour {
 			focus.className = 'practice-tour__focus'
 			focus.setAttribute('aria-label', s.title)
 			popover.title.before(focus)
+		}
+		// inside another page the board has no Close of its own: the tour stops here
+		if (EMBEDDED && s.ch) {
+			const stop = document.createElement('button')
+			stop.type = 'button'
+			stop.className = 'practice-tour__stop'
+			stop.textContent = STR.buttons.stop
+			stop.addEventListener('click', () => {
+				this.destroy()
+				this.ctx.ended?.()
+			})
+			popover.footerButtons.prepend(stop)
 		}
 		s.render?.(popover, this.facts, this)
 	}

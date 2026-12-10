@@ -42,7 +42,7 @@ export const STR = {
 	},
 	menu: 'Guided tour',
 	loadFailed: 'The sample drawing could not be loaded.',
-	buttons: { next: 'Next', prev: 'Back', done: 'Done', progress: '{{current}} of {{total}}', review: 'Done already: do it again, or click Next' },
+	buttons: { next: 'Next', prev: 'Back', done: 'Done', progress: '{{current}} of {{total}}', review: 'Done already: do it again, or click Next', stop: 'Stop the tour' },
 	steps: {
 		pdf: {
 			title: 'Start with a drawing',
@@ -192,6 +192,9 @@ export const STR = {
 			title: 'Close the practice board',
 			text: 'Feel free to keep practising. When you close the practice board you are back on your own board, unchanged. You can find the tour again in the menu under <b>Guided tour</b>.',
 			chapter: 'Done',
+			// on a practice board shown inside another page (embed.ts): no Close of its own
+			embeddedTitle: 'That was the whiteboard',
+			embeddedText: 'Feel free to keep practising on this board. On your own boards you find this tour in the menu, under <b>Guided tour</b>.',
 		},
 	},
 }

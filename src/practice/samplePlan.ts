@@ -8,9 +8,11 @@ import { convertToExcalidrawElements } from '@nextcloud/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@nextcloud/excalidraw/dist/types/excalidraw/types'
 
 /**
- * The fictional sample plan (img/practice/voorbeeldtekening.svg, rendered to
- * PNG): A3 at 1:200 with a 10 m scale bar, so a calibration on it can be
- * checked. The bar's position is a share of the drawing's size.
+ * The fictional sample plan (img/practice/voorbeeldtekening-kabels-leidingen.png,
+ * the page image of the client's sample PDF, 2800 x 1980): A3 at 1:200 with a
+ * 10 m scale bar, so a calibration on it can be checked. The bar's position is
+ * a share of the drawing's size. A new drawing gets a new file name: the server
+ * lets browsers cache images for six months.
  */
 export const SAMPLE = {
 	name: 'Voorbeeldtekening.pdf',
@@ -26,7 +28,7 @@ export const sampleCmPerPx = (pageWidth = SAMPLE.width) =>
 	(SAMPLE.scaleBar.metres * 100) / ((SAMPLE.scaleBar.x1 - SAMPLE.scaleBar.x0) * pageWidth)
 
 const loadDataUrl = async (): Promise<string> => {
-	const response = await fetch(generateFilePath('whiteboard', 'img', 'practice/voorbeeldtekening.png'))
+	const response = await fetch(generateFilePath('whiteboard', 'img', 'practice/voorbeeldtekening-kabels-leidingen.png'))
 	if (!response.ok) {
 		throw new Error(`Voorbeeldtekening niet gevonden (${response.status})`)
 	}
